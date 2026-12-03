@@ -1,2 +1,73 @@
-# NEXUS
-NEXUS — Vertical Slice v1.1  Experiência web 3D em terceira pessoa, ambientada em uma cidade cyberpunk original. Este repositório contém o [vertical slice] descrito no, Plano de Projeto v0.2: um quarteirão explorável com personagem animado, NPCs, interações, chuva, neon, áudio e uma Árvore de Dados central.
+# NEXUS — Vertical Slice v1.1
+
+> A própria navegação é o jogo.
+
+Experiência web 3D em terceira pessoa, ambientada em uma cidade cyberpunk original. Este repositório contém o **vertical slice** descrito no *Plano de Projeto v0.2*: um quarteirão explorável com personagem animado, NPCs, interações, chuva, neon, áudio e uma Árvore de Dados central.
+
+## Como rodar
+
+O jogo é um **único arquivo**: `nexus.html` (modelos e texturas já estão embutidos).
+
+```bash
+# opção 1: abrir direto no navegador (precisa de internet para carregar Three.js do CDN)
+# opção 2: servir localmente
+npx serve .
+# depois abra http://localhost:3000/nexus.html
+```
+
+Requisitos: navegador com WebGL (Chrome, Edge, Firefox ou Safari recentes). Melhor em desktop. Não há versão para toque ainda.
+
+## Controles
+
+| Ação | Tecla |
+|---|---|
+| Mover | W A S D |
+| Correr | Shift |
+| Pular | Espaço |
+| Câmera | Mouse (clique para capturar; arrastar também funciona) |
+| Interagir | E |
+| Descobertas | Tab |
+| Mapa | M |
+| Pausa e configurações | Esc |
+
+## O que existe
+
+- **Personagem** animado em terceira pessoa (parado, andar, correr, interação), câmera com suavização e prevenção de clipping.
+- **Cidade**: ruas definidas (rotatória central, avenidas, calçadas, faixas, travessias), skyline distante, faixas de neon, letreiros com flicker, vapor, tráfego hover em órbita, chuva e relâmpagos.
+- **Árvore de Dados** gigante no centro (interativa), mais 10 árvores digitais menores.
+- **NPCs**: 3 parados (conversáveis, viram para o jogador) e 5 patrulhando as ruas, além da Kira no Neon Market.
+- **Interativos**: terminal NX-01, caixa de dados (cartão), porta do Setor Corporativo, núcleo NEXUS, máquina de ramen, holograma, letreiro, drone, elevador para o Sky District, Árvore de Dados.
+- **Objetivo guiado**: terminal → cartão → porta → núcleo.
+- **Áudio**: chuva e ambiente gerados por código, trilha sintética, áudio espacial 3D, sons de interação. Controle separado de volume e música.
+- **Desempenho**: qualidade baixa/média/alta, detecção automática, redução automática se o FPS cair, opção de reduzir movimento de câmera.
+- **Fallback** quando não há WebGL.
+
+## Estrutura do código (dentro de `nexus.html`)
+
+1. Bootstrap: renderer, cena, luzes, chão.
+2. Cidade base: prédios, porta/alcova, letreiros, props procedurais, jogador procedural.
+3. Qualidade, áudio, interações e estado do jogo.
+4. Entrada, câmera, loop principal.
+5. Fases 04–07: NPC Kira, elevador/Sky District, música, relâmpagos, mapa, descobertas.
+6. v1.1: ruas, Árvore de Dados, NPCs, skyline e efeitos.
+7. Kenney Retro Urban Kit e Quaternius: carregamento de GLB/glTF embutidos (cada um com *fallback* se o carregador falhar).
+
+## Limitações conhecidas
+
+- Física é colisão simples por caixas (o plano prevê Rapier).
+- Sem pós-processamento (bloom) nem reflexos reais no asfalto molhado.
+- Sem controles de toque, remapeamento de teclas ou gamepad.
+- Não foi testado em dispositivos reais nem em vários navegadores.
+- Distritos Neon Market (completo), Corporate Sector (interiores), Industrial Zone e Underground ainda não existem.
+- O Modular Sci-Fi MegaKit foi baixado, mas ainda não usado.
+
+## Próximos passos
+
+1. Migrar para Vite + TypeScript + React Three Fiber com a estrutura de módulos do plano (`engine/`, `world/`, `gameplay/`, `interface/`, `systems/`, `stores/`).
+2. Usar o MegaKit para os interiores do Corporate Sector e o Underground.
+3. Pós-processamento, reflexos e ciclo dia/noite.
+4. Testes em hardware real e publicação (Vercel + CDN).
+
+## Créditos e licenças
+
+Veja [CREDITS.md](CREDITS.md). Os modelos são CC0 (Kenney e Quaternius). **Defina a licença do seu código** antes de publicar (por exemplo MIT) e adicione um arquivo `LICENSE`.
