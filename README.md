@@ -1,10 +1,14 @@
-# NEXUS — Vertical Slice v1.1
+<div align="center">
+  <img width="1353" height="325" alt="image" src="https://github.com/user-attachments/assets/d0eb07fe-cb12-4e9d-975a-a086cb310514" />
+
+  <p>
+    Conheça NEXUS: https://eu-waliston.github.io/NEXUS/
+  </p>
+</div>
 
 > A própria navegação é o jogo.
 
 Experiência web 3D em terceira pessoa, ambientada em uma cidade cyberpunk original. Este repositório contém o **vertical slice** descrito no *Plano de Projeto v0.2*: um quarteirão explorável com personagem animado, NPCs, interações, chuva, neon, áudio e uma Árvore de Dados central.
-
-## Landing: https://eu-waliston.github.io/NEXUS/
 
 ## Como rodar
 
