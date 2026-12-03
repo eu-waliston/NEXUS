@@ -1,116 +1,228 @@
+<!-- NEXUS README -->
+
 <div align="center">
-  <img width="1353" height="325" alt="image" src="https://github.com/user-attachments/assets/d0eb07fe-cb12-4e9d-975a-a086cb310514" />
+  <img width="100%" alt="NEXUS — A própria navegação é o jogo" src="https://github.com/user-attachments/assets/d0eb07fe-cb12-4e9d-975a-a086cb310514" />
+
+  <h1>NEXUS</h1>
+  <h3>A própria navegação é o jogo.</h3>
 
   <p>
-    Conheça NEXUS: https://eu-waliston.github.io/NEXUS/
+    Uma experiência web tridimensional de exploração em terceira pessoa,<br />
+    ambientada em uma megacidade cyberpunk original.
+  </p>
+
+  <p>
+    <a href="https://nexus-xi-seven-38.vercel.app/"><strong>▶ ENTRAR NA CIDADE</strong></a>
+    &nbsp;·&nbsp;
+    <a href="https://eu-waliston.github.io/NEXUS/">Apresentação do projeto</a>
+    &nbsp;·&nbsp;
+    <a href="NEXUS_Plano_de_Projeto.pdf">Plano de projeto</a>
+  </p>
+
+  <p>
+    <img src="https://img.shields.io/badge/Three.js-000000?style=flat-square&logo=threedotjs&logoColor=white" alt="Three.js" />
+    <img src="https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=000000" alt="JavaScript" />
+    <img src="https://img.shields.io/badge/WebGL-990000?style=flat-square&logo=webgl&logoColor=white" alt="WebGL" />
+    <img src="https://img.shields.io/badge/3D%20Web%20Experience-00E5FF?style=flat-square&logoColor=black" alt="3D Web Experience" />
+    <img src="https://img.shields.io/badge/Status-Vertical%20Slice-FF00A8?style=flat-square" alt="Vertical Slice" />
   </p>
 </div>
 
-> A própria navegação é o jogo.
+---
 
-Experiência web 3D em terceira pessoa, ambientada em uma cidade cyberpunk original. Este repositório contém o **vertical slice** descrito no *Plano de Projeto v0.2*: um quarteirão explorável com personagem animado, NPCs, interações, chuva, neon, áudio e uma Árvore de Dados central.
+## Sobre o projeto
 
-## Como rodar
+**NEXUS é um experimento de exploração interativa que transforma a navegação em uma experiência de jogo.**
 
-O jogo é um **único arquivo**: `nexus.html` (modelos e texturas já estão embutidos).
+Em vez de apresentar conteúdo por meio de páginas e menus convencionais, o projeto coloca o visitante dentro de um ambiente tridimensional. A exploração acontece em terceira pessoa: o jogador percorre ruas, observa a cidade, encontra personagens, descobre pontos de interesse e interage com objetos distribuídos pelo cenário.
 
-```bash
-# opção 1: abrir direto no navegador (precisa de internet para carregar Three.js do CDN)
-# opção 2: servir localmente
-npx serve .
-# depois abra http://localhost:3000/nexus.html
-```
+A cidade combina arquitetura futurista, iluminação neon, chuva, tráfego suspenso, interfaces holográficas e uma atmosfera sonora própria.
 
-Requisitos: navegador com WebGL (Chrome, Edge, Firefox ou Safari recentes). Melhor em desktop. Não há versão para toque ainda.
+O objetivo desta primeira entrega é validar o núcleo da experiência: **um mundo 3D navegável, com presença, exploração e interação diretamente no navegador.**
+
+> NEXUS não é apenas um site com um cenário 3D ao fundo. O próprio cenário é a interface.
+
+## A experiência
+
+<div align="center">
+  <a href="https://nexus-xi-seven-38.vercel.app/">
+    <img width="100%" alt="Acesse a experiência interativa NEXUS" src="https://github.com/user-attachments/assets/d0eb07fe-cb12-4e9d-975a-a086cb310514" />
+  </a>
+  <p><em>Entre na cidade e explore o primeiro quarteirão jogável.</em></p>
+</div>
+
+### O que já está implementado
+
+| Sistema | Descrição |
+| --- | --- |
+| **Exploração em terceira pessoa** | Personagem animado, movimentação, corrida, interação e câmera suavizada com prevenção de clipping. |
+| **Ambiente urbano** | Ruas, rotatória central, avenidas, calçadas, travessias, skyline e elementos urbanos. |
+| **Atmosfera dinâmica** | Chuva, relâmpagos, vapor, letreiros neon com flicker e tráfego suspenso em movimento. |
+| **Árvore de Dados** | Estrutura digital central de grande escala, acompanhada por outras árvores menores e interativas. |
+| **NPCs** | Personagens conversáveis que reagem à presença do jogador e personagens que patrulham as ruas. |
+| **Objetos interativos** | Terminais, cartões de dados, portas, núcleo NEXUS, máquina de ramen, hologramas, drones e elevador. |
+| **Objetivo guiado** | Sequência exploratória que conecta o terminal NX-01, o cartão de dados, a porta corporativa e o núcleo. |
+| **Áudio** | Ambiência e chuva geradas por código, trilha sintética, áudio espacial 3D e efeitos de interação. |
+| **Configuração gráfica** | Presets de qualidade baixa, média e alta, detecção automática e redução de qualidade quando necessário. |
+| **Acessibilidade de renderização** | Opção para reduzir movimentos de câmera e fallback quando WebGL não está disponível. |
+
+### Um pequeno objetivo dentro da cidade
+
+A exploração também possui uma sequência guiada para apresentar as mecânicas principais:
+
+1. Encontrar e ativar o terminal **NX-01**.
+2. Descobrir o cartão de dados.
+3. Acessar a porta do Setor Corporativo.
+4. Alcançar o núcleo **NEXUS**.
+
+O percurso funciona como uma introdução natural ao mundo e às interações disponíveis.
 
 ## Controles
 
-| Ação | Tecla |
-|---|---|
-| Mover | W A S D |
-| Correr | Shift |
-| Pular | Espaço |
-| Câmera | Mouse (clique para capturar; arrastar também funciona) |
-| Interagir | E |
-| Descobertas | Tab |
-| Mapa | M |
-| Pausa e configurações | Esc |
+A experiência foi projetada prioritariamente para desktop, com teclado e mouse.
 
-## O que existe
+| Ação | Controle |
+| --- | --- |
+| Movimentar | `W` `A` `S` `D` |
+| Correr | `Shift` |
+| Pular | `Espaço` |
+| Controlar a câmera | Mouse |
+| Interagir | `E` |
+| Descobertas | `Tab` |
+| Mapa | `M` |
+| Pausar / configurações | `Esc` |
 
-- **Personagem** animado em terceira pessoa (parado, andar, correr, interação), câmera com suavização e prevenção de clipping.
-- **Cidade**: ruas definidas (rotatória central, avenidas, calçadas, faixas, travessias), skyline distante, faixas de neon, letreiros com flicker, vapor, tráfego hover em órbita, chuva e relâmpagos.
-- **Árvore de Dados** gigante no centro (interativa), mais 10 árvores digitais menores.
-- **NPCs**: 3 parados (conversáveis, viram para o jogador) e 5 patrulhando as ruas, além da Kira no Neon Market.
-- **Interativos**: terminal NX-01, caixa de dados (cartão), porta do Setor Corporativo, núcleo NEXUS, máquina de ramen, holograma, letreiro, drone, elevador para o Sky District, Árvore de Dados.
-- **Objetivo guiado**: terminal → cartão → porta → núcleo.
-- **Áudio**: chuva e ambiente gerados por código, trilha sintética, áudio espacial 3D, sons de interação. Controle separado de volume e música.
-- **Desempenho**: qualidade baixa/média/alta, detecção automática, redução automática se o FPS cair, opção de reduzir movimento de câmera.
-- **Fallback** quando não há WebGL.
+**Dica:** clique na experiência para capturar o mouse e controlar a câmera. O arraste também pode ser utilizado.
 
-## Estrutura do código (dentro de `nexus.html`)
+## Tecnologias
 
-1. Bootstrap: renderer, cena, luzes, chão.
-2. Cidade base: prédios, porta/alcova, letreiros, props procedurais, jogador procedural.
-3. Qualidade, áudio, interações e estado do jogo.
-4. Entrada, câmera, loop principal.
-5. Fases 04–07: NPC Kira, elevador/Sky District, música, relâmpagos, mapa, descobertas.
-6. v1.1: ruas, Árvore de Dados, NPCs, skyline e efeitos.
-7. Kenney Retro Urban Kit e Quaternius: carregamento de GLB/glTF embutidos (cada um com *fallback* se o carregador falhar).
+A experiência utiliza tecnologias web para renderização tridimensional em tempo real, interação e reprodução de áudio.
 
-## Limitações conhecidas
+- **Three.js** — cena 3D, câmera, materiais, iluminação e renderização WebGL.
+- **JavaScript, HTML e CSS** — lógica da experiência, interface e apresentação.
+- **GLTFLoader** — carregamento de modelos no formato glTF/GLB.
+- **SkeletonUtils** — suporte à reutilização de modelos com esqueletos e animações.
+- **Web Audio API** — geração e controle de áudio e efeitos sonoros.
+- **Node.js** — servidor HTTP estático utilizado no desenvolvimento local.
 
-- Física é colisão simples por caixas (o plano prevê Rapier).
-- Sem pós-processamento (bloom) nem reflexos reais no asfalto molhado.
-- Sem controles de toque, remapeamento de teclas ou gamepad.
-- Não foi testado em dispositivos reais nem em vários navegadores.
-- Distritos Neon Market (completo), Corporate Sector (interiores), Industrial Zone e Underground ainda não existem.
-- O Modular Sci-Fi MegaKit foi baixado, mas ainda não usado.
+Os arquivos necessários do Three.js e seus módulos auxiliares estão disponíveis localmente em `nexus/public/vendor/`, evitando depender de um CDN para carregar o motor gráfico durante a execução local.
 
-## Próximos passos
+## Executar localmente
 
-1. Migrar para Vite + TypeScript + React Three Fiber com a estrutura de módulos do plano (`engine/`, `world/`, `gameplay/`, `interface/`, `systems/`, `stores/`).
-2. Usar o MegaKit para os interiores do Corporate Sector e o Underground.
-3. Pós-processamento, reflexos e ciclo dia/noite.
-4. Testes em hardware real e publicação (Vercel + CDN).
+### Requisitos
 
-## Créditos e licenças
+- Node.js 18 ou superior.
+- Navegador moderno com suporte a WebGL.
+- Teclado e mouse recomendados.
 
-## Modelos 3D (CC0, domínio público)
-- **Kenney** — *Retro Urban Kit* — https://kenney.nl / https://opengameart.org/content/retro-urban-kit
-  Usados: postes de luz, semáforo, caçambas, barreiras, bancos, palete, tábuas e caminhões.
-- **Quaternius** — *Cyberpunk Game Kit* — https://quaternius.com/packs/cyberpunkgamekit.html
-  Usados: personagem animado, computador, caixa, drone, postes, placas e ar-condicionado.
-- **Quaternius** — *Sci-Fi Essentials Kit* — https://quaternius.com/packs/scifiessentialskit.html
-  Usados: barril e armário.
-- **Quaternius** — *Modular Sci-Fi MegaKit* — baixado, ainda não utilizado.
+### Inicialização
 
-Conforme o autor, atribuição não é obrigatória, mas é apreciada. Considere apoiar os autores no Patreon.
+Clone o repositório e entre no diretório do servidor da experiência:
 
-## Bibliotecas
-- Three.js (MIT) — https://threejs.org (GLTFLoader e SkeletonUtils pelo CDN jsDelivr).
+```bash
+git clone https://github.com/eu-waliston/NEXUS.git
+cd NEXUS/nexus
+npm start
+```
 
-## Música, sons e texturas
-Gerados por código (Web Audio e canvas). Nenhum arquivo de áudio de terceiros.
+Depois, acesse:
 
-## 🔒 License & Copyright
+```text
+http://localhost:3000
+```
+
+O servidor utiliza módulos nativos do Node.js. Não é necessário executar `npm install` para iniciar a experiência.
+
+## Estrutura do repositório
+
+```text
+NEXUS/
+├── index.html                    # Apresentação do projeto
+├── NEXUS_Plano_de_Projeto.pdf    # Documento de concepção e roadmap
+│
+└── nexus/
+    ├── package.json
+    ├── server.js                  # Servidor HTTP estático
+    ├── public/
+    │   ├── index.html             # Experiência 3D
+    │   └── vendor/
+    │       ├── three.min.js
+    │       ├── GLTFLoader.js
+    │       └── SkeletonUtils.js
+    │
+    └── scripts/
+        └── vendor.js              # Script de gerenciamento dos arquivos vendor
+```
+
+## Estado atual e próximos passos
+
+NEXUS está em desenvolvimento incremental. Esta entrega representa um **vertical slice**: uma parte pequena, mas funcional, do universo planejado. O foco é consolidar a experiência central antes de expandir a cidade.
+
+### Implementado
+
+- [x] Fundação da cena e renderização 3D.
+- [x] Ambiente urbano explorável.
+- [x] Personagem animado e câmera em terceira pessoa.
+- [x] Movimentação, corrida, pulo e colisões básicas.
+- [x] NPCs, objetos interativos e diálogos simples.
+- [x] Sequência guiada de exploração.
+- [x] Chuva, neon, relâmpagos e ambientação sonora.
+- [x] Mapa, descobertas e configurações gráficas.
+
+### Em evolução
+
+- [ ] Expansão dos distritos e criação de novos interiores.
+- [ ] Setor Corporativo e região Underground.
+- [ ] Transporte e novas mecânicas de exploração.
+- [ ] Pós-processamento, bloom e reflexos mais avançados.
+- [ ] Ciclo ambiental e refinamento da iluminação.
+- [ ] Cenas cinematográficas e transições mais elaboradas.
+- [ ] Controles touch, gamepad e remapeamento de teclas.
+- [ ] Testes sistemáticos em diferentes navegadores e hardwares.
+
+### Limitações conhecidas
+
+- As colisões atuais utilizam volumes simples; uma solução de física mais completa está prevista.
+- Bloom e reflexos realistas no asfalto ainda não foram implementados.
+- Não há suporte completo a controles touch, gamepad ou remapeamento de teclas.
+- A compatibilidade ainda precisa ser validada em uma variedade maior de dispositivos e navegadores.
+- A cidade disponível corresponde ao primeiro quarteirão explorável; os demais distritos fazem parte da expansão planejada.
+
+## Plano de projeto
+
+O documento de concepção reúne a visão do produto, direção artística, arquitetura técnica, sistemas de gameplay, metas de desempenho e roadmap.
+
+**[Consultar o Plano de Projeto NEXUS (PDF)](NEXUS_Plano_de_Projeto.pdf)**
+
+## Créditos e licenças de terceiros
+
+Parte dos modelos 3D utilizados na experiência vem de bibliotecas disponibilizadas sob licença CC0:
+
+- **Kenney — Retro Urban Kit:** https://kenney.nl
+- **Quaternius — Cyberpunk Game Kit:** https://quaternius.com/packs/cyberpunkgamekit.html
+- **Quaternius — Sci-Fi Essentials Kit:** https://quaternius.com/packs/scifiessentialskit.html
+- **Three.js:** https://threejs.org — licença MIT.
+
+Agradecimento aos criadores e mantenedores dessas ferramentas e bibliotecas. Os créditos e licenças dos componentes de terceiros permanecem vinculados aos seus respectivos autores e termos.
+
+## Licença e direitos autorais
 
 **Copyright © 2026 Waliston. All Rights Reserved.**
 
-This project and its source code are proprietary intellectual property of the author.
+NEXUS é um projeto proprietário, disponibilizado publicamente para demonstração, avaliação técnica e apresentação de portfólio. **A publicação deste repositório não significa que o projeto seja open source.**
 
-No permission is granted to any individual or organization to:
+Salvo autorização prévia e expressa por escrito do titular dos direitos, não é permitido copiar, reproduzir, redistribuir, modificar, criar obras derivadas ou utilizar o código-fonte original deste projeto em produtos ou serviços comerciais ou não comerciais.
 
-- Copy, reproduce, or redistribute this source code.
-- Modify, adapt, or create derivative works based on this project.
-- Use any portion of this code in commercial or non-commercial products.
-- Republish, sublicense, or claim ownership of any part of this project.
-- Use this project as a template, foundation, or source for another project.
+Os componentes e assets de terceiros permanecem sujeitos às licenças próprias de seus respectivos autores. Esta declaração não altera nem substitui essas licenças.
 
-**All rights are reserved.**
+---
 
-Any use, reproduction, distribution, or modification of this project requires prior written authorization from the copyright holder.
-
-Unauthorized use may result in appropriate legal action under applicable copyright and intellectual property laws.
-
-**This repository is publicly accessible for viewing and portfolio evaluation purposes only. It is not open-source software.**
+<div align="center">
+  <h3>THE CITY IS ONLINE.</h3>
+  <p><strong>Explore. Discover. Interact.</strong></p>
+  <p>
+    <a href="https://nexus-xi-seven-38.vercel.app/">Entrar em NEXUS</a>
+    &nbsp;·&nbsp;
+    <a href="https://github.com/eu-waliston">Waliston no GitHub</a>
+  </p>
+</div>
