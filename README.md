@@ -86,3 +86,25 @@ Conforme o autor, atribuição não é obrigatória, mas é apreciada. Considere
 
 ## Música, sons e texturas
 Gerados por código (Web Audio e canvas). Nenhum arquivo de áudio de terceiros.
+
+## 🔒 License & Copyright
+
+**Copyright © 2026 Waliston. All Rights Reserved.**
+
+This project and its source code are proprietary intellectual property of the author.
+
+No permission is granted to any individual or organization to:
+
+- Copy, reproduce, or redistribute this source code.
+- Modify, adapt, or create derivative works based on this project.
+- Use any portion of this code in commercial or non-commercial products.
+- Republish, sublicense, or claim ownership of any part of this project.
+- Use this project as a template, foundation, or source for another project.
+
+**All rights are reserved.**
+
+Any use, reproduction, distribution, or modification of this project requires prior written authorization from the copyright holder.
+
+Unauthorized use may result in appropriate legal action under applicable copyright and intellectual property laws.
+
+**This repository is publicly accessible for viewing and portfolio evaluation purposes only. It is not open-source software.**
