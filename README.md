@@ -1,4 +1,10 @@
-# NEXUS — Vertical Slice v1.1
+<div align="center">
+  <img width="1353" height="325" alt="image" src="https://github.com/user-attachments/assets/d0eb07fe-cb12-4e9d-975a-a086cb310514" />
+
+  <p>
+    Conheça NEXUS: https://eu-waliston.github.io/NEXUS/
+  </p>
+</div>
 
 > A própria navegação é o jogo.
 
