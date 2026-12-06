@@ -12,9 +12,9 @@
   </p>
 
   <p>
-    <a href="https://nexus-xi-seven-38.vercel.app/"><strong>▶ ENTRAR NA CIDADE</strong></a>
+    <a href="https://nexus-three-liard-60.vercel.app/"><strong>▶ ENTRAR NA CIDADE</strong></a>
     &nbsp;·&nbsp;
-    <a href="https://eu-waliston.github.io/NEXUS/">Apresentação do projeto</a>
+    <a href="https://github.com/eu-waliston/NEXUS/tree/main/landing">Apresentação do projeto</a>
     &nbsp;·&nbsp;
     <a href="NEXUS_Plano_de_Projeto.pdf">Plano de projeto</a>
   </p>
@@ -45,7 +45,7 @@ O objetivo desta primeira entrega é validar o núcleo da experiência: **um mun
 ## A experiência
 
 <div align="center">
-  <a href="https://nexus-xi-seven-38.vercel.app/">
+  <a href="https://nexus-three-liard-60.vercel.app/">
     <img width="100%" alt="Acesse a experiência interativa NEXUS" src="https://github.com/user-attachments/assets/d0eb07fe-cb12-4e9d-975a-a086cb310514" />
   </a>
   <p><em>Entre na cidade e explore o primeiro quarteirão jogável.</em></p>
@@ -221,7 +221,7 @@ Os componentes e assets de terceiros permanecem sujeitos às licenças próprias
   <h3>THE CITY IS ONLINE.</h3>
   <p><strong>Explore. Discover. Interact.</strong></p>
   <p>
-    <a href="https://nexus-xi-seven-38.vercel.app/">Entrar em NEXUS</a>
+    <a href="https://nexus-three-liard-60.vercel.app/">Entrar em NEXUS</a>
     &nbsp;·&nbsp;
     <a href="https://github.com/eu-waliston">Waliston no GitHub</a>
   </p>
