@@ -9,7 +9,6 @@ const htmlPath = path.join(publicDir, 'index.html');
 const errors = [];
 
 function walk(dir) {
-  if (!fs.existsSync(dir)) return [];
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
     const target = path.join(dir, entry.name);
     return entry.isDirectory() ? walk(target) : [target];
@@ -26,31 +25,35 @@ function requireFile(relativePath) {
 }
 
 const requiredFiles = [
-  'public/index.html', 'public/src/main.js', 'public/vendor/three.min.js',
-  'public/src/core/core-runtime.js', 'public/src/core/world-context.js', 'public/src/core/event-bus.js',
-  'public/src/engine/game-engine.js', 'public/src/engine/renderer.js', 'public/src/engine/camera-controller.js',
-  'public/src/engine/lighting-manager.js', 'public/src/world/environment-builder.js',
-  'public/src/entities/initial-entities-builder.js', 'public/src/ui/narrative-ui.js',
-  'public/src/entities/player/player-controller.js', 'public/src/entities/robots/robot-rig-factory.js',
-  'public/src/entities/vehicles/vehicle-registry.js', 'public/src/entities/vehicles/vehicle-asset-loader.js',
-  'public/src/assets/runtime/asset-registry.js', 'public/src/core/input-manager.js',
-  'public/src/systems/audio/audio-manager.js', 'public/src/systems/interaction/interaction-system.js',
-  'public/src/systems/gameplay/gameplay-runtime.js', 'public/src/world/world-builder.js',
-  'public/src/world/road-network.js', 'public/src/systems/quests/quest-system.js',
-  'public/src/systems/npc/npc-manager.js', 'public/src/systems/traffic/traffic-system.js',
-  'public/src/systems/traffic/traffic-presentation.js',
-  'public/src/systems/lifecycle/resource-manager.js',
-  'public/src/systems/lifecycle/object-pool.js',
-  'public/src/systems/lifecycle/district-streamer.js', 'public/src/ui/boot-controller.js',
-  'public/src/systems/performance/performance-monitor.js',
+  'public/index.html',
+  'public/src/main.js',
+  'public/vendor/three.min.js',
+  'public/src/core/world-context.js',
+  'public/src/engine/game-engine.js',
+  'public/src/engine/renderer.js',
+  'public/src/engine/camera-controller.js',
+  'public/src/entities/player/player-controller.js',
+  'public/src/core/input-manager.js',
+  'public/src/systems/audio/audio-manager.js',
+  'public/src/systems/interaction/interaction-system.js',
+  'public/src/world/world-builder.js',
+  'public/src/world/road-network.js',
+  'public/src/entities/vehicles/vehicle-registry.js',
+  'public/src/systems/quests/quest-system.js',
+  'public/src/systems/npc/npc-manager.js',
+  'public/src/systems/traffic/traffic-system.js',
 ];
 requiredFiles.forEach(requireFile);
 
-const districts = [
-  'kenney-props', 'central-city', 'expanded-world', 'districts-and-transit',
-  'underworld-foundation', 'underworld', 'plaza-and-crossings', 'ambient-landscape',
+const nativeDistricts = [
+  'central-city',
+  'expanded-world',
+  'districts-and-transit',
+  'underworld',
+  'plaza-and-crossings',
+  'ambient-landscape',
 ];
-for (const district of districts) {
+for (const district of nativeDistricts) {
   const relative = `public/src/world/districts/${district}.js`;
   const file = requireFile(relative);
   if (fs.existsSync(file) && !fs.readFileSync(file, 'utf8').includes('export function build(context)')) {
@@ -63,47 +66,26 @@ sourceFiles.forEach(checkJavaScript);
 checkJavaScript(path.join(root, 'server.js'));
 
 const html = fs.readFileSync(htmlPath, 'utf8');
-if (!html.includes('<script type="module" src="src/main.js"></script>')) errors.push('index.html não aponta para src/main.js.');
-if (!html.includes('id="go"') || !html.includes('disabled aria-busy="true"')) errors.push('O botão de boot deve iniciar bloqueado até a engine estar pronta.');
-if (/<script\b(?![^>]*\bsrc=)[^>]*>[\s\S]*?<\/script>/i.test(html)) errors.push('index.html contém JavaScript inline.');
+if (!html.includes('<script type="module" src="src/main.js"></script>')) {
+  errors.push('index.html não aponta para src/main.js como ponto de entrada.');
+}
+if (/<script\b(?![^>]*\bsrc=)[^>]*>[\s\S]*?<\/script>/i.test(html)) {
+  errors.push('index.html ainda contém JavaScript inline.');
+}
 if (!html.includes('href="src/styles/main.css"')) errors.push('Folha de estilos externa não está ligada ao HTML.');
 
-const main = fs.readFileSync(path.join(srcDir, 'main.js'), 'utf8');
-const expectedImports = [
-  'createCoreRuntime', 'createGameplayRuntime', 'AssetRegistry', 'RobotRigFactory', 'VehicleAssetLoader',
-  'QuestSystem', 'NPCManager', 'TrafficSystem', 'WorldBuilder', 'RoadNetwork', 'VehicleRegistry',
-  'GameEngine', 'Renderer', 'CameraController', 'PlayerController', 'InputManager', 'AudioManager',
-  'InteractionSystem', 'BootController', 'ResourceManager', 'DistrictStreamer', 'PerformanceMonitor', 'buildKenneyProps', 'buildCentralCity', 'buildExpandedWorld',
-  'buildDistrictsAndTransit', 'buildUnderworldFoundation', 'buildUnderworld', 'buildPlazaAndCrossings', 'buildAmbientLandscape',
-];
-for (const name of expectedImports) if (!main.includes(name)) errors.push(`${name} não está conectado ao bootstrap.`);
-if (/loadLegacy|legacy-loader|src\/legacy/.test(main)) errors.push('O bootstrap ainda referencia o carregador/adaptadores legados.');
-if (!main.includes('new ResourceManager') || !main.includes('new DistrictStreamer') || !main.includes('new PerformanceMonitor')) errors.push('ResourceManager, DistrictStreamer e PerformanceMonitor precisam estar conectados ao bootstrap.');
-if (!main.includes('windowRef.performance?.now?.()')) errors.push('PerformanceMonitor precisa usar a referência de performance injetada pelo bootstrap.');
-if (!/bootButton\.classList\.remove\('hide'\)/.test(main) || !/dataset\.nexusReady = 'true'/.test(main)) errors.push('main.js deve revelar e habilitar o botão somente após a engine ficar pronta.')
-const vehicleRegistrySource = fs.readFileSync(path.join(srcDir, 'entities/vehicles/vehicle-registry.js'), 'utf8');
-if (!vehicleRegistrySource.includes('new ObjectPool') || !vehicleRegistrySource.includes('acquireRecord')) errors.push('VehicleRegistry precisa usar ObjectPool para registros de veículos.');
-const vehicleLoaderSource = fs.readFileSync(path.join(srcDir, 'entities/vehicles/vehicle-asset-loader.js'), 'utf8');
-if (!vehicleLoaderSource.includes('this.generations')) errors.push('VehicleAssetLoader precisa invalidar carregamentos de veículos reciclados.');
-for (const districtFile of ['central-city.js', 'districts-and-transit.js']) {
-  const source = fs.readFileSync(path.join(srcDir, 'world/districts', districtFile), 'utf8');
-  if (!source.includes('vehicleRegistry.acquireRecord')) errors.push(`${districtFile} ainda não adquire registros pelo pool de veículos.`);
+const mainPath = path.join(srcDir, 'main.js');
+const main = fs.readFileSync(mainPath, 'utf8');
+const legacyPaths = [...main.matchAll(/'((?:src\/legacy)\/[^']+\.js)'/g)].map(match => match[1]);
+const uniqueLegacyPaths = [...new Set(legacyPaths)];
+if (legacyPaths.length !== 7) errors.push(`Esperados 7 adaptadores de compatibilidade no bootstrap; encontrados ${legacyPaths.length}.`);
+if (uniqueLegacyPaths.length !== legacyPaths.length) errors.push('Há caminhos legados duplicados no bootstrap.');
+for (const relativePath of uniqueLegacyPaths) {
+  if (!fs.existsSync(path.join(publicDir, relativePath))) errors.push(`Módulo listado no bootstrap não encontrado: ${relativePath}`);
 }
-if (/(?:window|windowRef|globalThis)\.(?:__\w+|NEXUS_[A-Z0-9_]+)/.test(main)) errors.push('O bootstrap ainda publica callbacks/serviços em propriedades globais customizadas.');
-if (/new Proxy\s*\(/.test(fs.readFileSync(path.join(srcDir, 'core/world-context.js'), 'utf8'))) errors.push('WorldContext não deve usar Proxy.');
-const worldContextSource = fs.readFileSync(path.join(srcDir, 'core/world-context.js'), 'utf8');
-if (/\bwindowRef\b/.test(worldContextSource)) errors.push('WorldContext não deve expor a janela global; injete capacidades específicas.');
-const coreRuntimeSource = fs.readFileSync(path.join(srcDir, 'core/core-runtime.js'), 'utf8');
-if (/\$\('go'\)\?\.classList\.remove\('hide'\)/.test(coreRuntimeSource)) errors.push('CoreRuntime não deve expor o botão de boot antes de main.js confirmar a prontidão.');
-for (const symbol of ['createLightingManager', 'createEnvironmentBuilder', 'buildInitialEntities', 'createNarrativeUI']) {
-  if (!coreRuntimeSource.includes(symbol)) errors.push(`CoreRuntime não delega ${symbol}.`);
+for (const oldDistrict of ['03-central-city.js', '06-expanded-world.js', '07-districts-and-transit.js', '08-underworld.js', '09-plaza-and-crossings.js', '13-ambient-landscape.js']) {
+  if (main.includes(oldDistrict)) errors.push(`O distrito ${oldDistrict} ainda está listado no bootstrap legado.`);
 }
-if (/new THREE\.(?:BoxGeometry|PlaneGeometry|CylinderGeometry|HemisphereLight|DirectionalLight)/.test(coreRuntimeSource)) {
-  errors.push('CoreRuntime ainda instancia geometria/iluminação diretamente.');
-}
-const robotRigSource = fs.readFileSync(path.join(srcDir, 'entities/robots/robot-rig-factory.js'), 'utf8');
-if (!robotRigSource.includes('this.registry.loadOptionalURL')) errors.push('RobotRigFactory deve carregar o modelo customizado pelo AssetRegistry.');
-if (/new this\.THREE\.GLTFLoader/.test(robotRigSource)) errors.push('RobotRigFactory não deve instanciar GLTFLoader diretamente.');
 
 for (const file of sourceFiles) {
   const source = fs.readFileSync(file, 'utf8');
@@ -112,75 +94,62 @@ for (const file of sourceFiles) {
     const resolved = path.resolve(path.dirname(file), specifier);
     if (!fs.existsSync(resolved)) errors.push(`Import não resolvido em ${path.relative(root, file)}: ${specifier}`);
   }
-  if (/(?:window|windowRef|globalThis)\.(?:__\w+|NEXUS_[A-Z0-9_]+)/.test(source)) errors.push(`Callback global customizado encontrado em ${path.relative(root, file)}.`);
-  if (/\bglobalThis\b/.test(source)) errors.push(`Dependência implícita de globalThis encontrada em ${path.relative(root, file)}; injete a capacidade necessária.`);
 }
 
+const migratedModules = [
+  ['QuestSystem', 'public/src/systems/quests/quest-system.js'],
+  ['NPCManager', 'public/src/systems/npc/npc-manager.js'],
+  ['TrafficSystem', 'public/src/systems/traffic/traffic-system.js'],
+  ['WorldBuilder', 'public/src/world/world-builder.js'],
+  ['GameEngine', 'public/src/engine/game-engine.js'],
+  ['RoadNetwork', 'public/src/world/road-network.js'],
+  ['VehicleRegistry', 'public/src/entities/vehicles/vehicle-registry.js'],
+  ['Renderer', 'public/src/engine/renderer.js'],
+  ['CameraController', 'public/src/engine/camera-controller.js'],
+  ['PlayerController', 'public/src/entities/player/player-controller.js'],
+  ['InputManager', 'public/src/core/input-manager.js'],
+  ['AudioManager', 'public/src/systems/audio/audio-manager.js'],
+  ['InteractionSystem', 'public/src/systems/interaction/interaction-system.js'],
+];
+for (const [className, relativePath] of migratedModules) {
+  const source = fs.readFileSync(path.join(root, relativePath), 'utf8');
+  if (!source.includes(`class ${className}`) && !source.includes(`class ${className} `)) {
+    errors.push(`${className} não encontrado em ${relativePath}.`);
+  }
+  if (!main.includes(`import { ${className} }`)) errors.push(`${className} não está conectado ao bootstrap.`);
+}
+if (!main.includes('const inputManager = new InputManager(') || !main.includes('inputManager.install();') || !main.includes('window.NEXUS_INPUT_MANAGER = inputManager;')) {
+  errors.push('InputManager deve preservar a instância após install() e expô-la ao loop/bootstrap.');
+}
+if (!main.includes('window.NEXUS_MODULES = Object.freeze({') || !main.includes('input: inputManager') || !main.includes('audio: audioManager') || !main.includes('interactions')) {
+  errors.push('Os controllers e services devem ser publicados em NEXUS_MODULES.');
+}
+const legacyCore = fs.readFileSync(path.join(srcDir, 'legacy/core/00-engine-and-core.js'), 'utf8');
+if (!legacyCore.includes('focus=interactionSystem?.getFocused?.()||null;')) {
+  errors.push('O foco do InteractionSystem não está sincronizado com o rig legado do jogador.');
+}
+if (!main.includes('createWorldContext')) errors.push('WorldContext não está conectado ao bootstrap.');
+if (!main.includes('build: buildCentralCity') || !main.includes('build: buildDistrictsAndTransit')) {
+  errors.push('Builders nativos de distrito não estão registrados via build(context).');
+}
 
-const streamerSource = fs.readFileSync(path.join(srcDir, 'systems/lifecycle/district-streamer.js'), 'utf8');
-if (!streamerSource.includes('prime({') || !streamerSource.includes('stream:district-loaded') || !streamerSource.includes('stream:district-unloaded')) errors.push('DistrictStreamer precisa fazer preload da região inicial e emitir eventos de load/unload.');
-const npcManagerSource = fs.readFileSync(path.join(srcDir, 'systems/npc/npc-manager.js'), 'utf8');
-if (!npcManagerSource.includes('activeRadius') || !npcManagerSource.includes('unloadRadius') || !npcManagerSource.includes('pendingStatic')) errors.push('NPCManager precisa fazer streaming por distância dos NPCs e walkers.');
-const expandedWorldSource = fs.readFileSync(path.join(srcDir, 'world/districts/expanded-world.js'), 'utf8');
-if (expandedWorldSource.includes('const CX=400')) errors.push('A fundação do Submundo ainda está dentro de expanded-world; deve ser carregada sob demanda.');
-if (!main.includes("'underworld-foundation', 'underworld'")) errors.push('O streaming do Submundo precisa carregar sua fundação e o overlay em conjunto.');
-if (!main.includes('await districtStreamer.primeAsync') || !main.includes('yieldControl: yieldToBrowser')) errors.push('O boot precisa usar streaming cooperativo das regiões próximas.');
-if (!main.includes('engine.start()') || !main.includes('deferInitialSpawn: true')) errors.push('A engine deve renderizar durante o boot e NPCs devem ter spawn inicial adiado.');
-const worldBuilderSource = fs.readFileSync(path.join(srcDir, 'world/world-builder.js'), 'utf8');
-if (!worldBuilderSource.includes('await yieldControl({ index, total: entries.length, name: entry.name })')) errors.push('WorldBuilder precisa ceder o controle entre builders quando yieldControl for fornecido.');
-const coreRuntimeFrameSource = fs.readFileSync(path.join(srcDir, 'core/core-runtime.js'), 'utf8');
-if (!coreRuntimeFrameSource.includes('minimumFrameMs') || !coreRuntimeFrameSource.includes('menuCameraInitialized')) errors.push('CoreRuntime precisa limitar frame pacing no menu e evitar Raycaster repetido da câmera estática.');
-const underworldFoundationSource = fs.readFileSync(path.join(srcDir, 'world/districts/underworld-foundation.js'), 'utf8');
-if (!underworldFoundationSource.includes('isInsideSubworld=position=>position.x>300&&position.x<500&&Math.abs(position.z)<100')) errors.push('A fundação do Submundo precisa delimitar a área ambiental por X/Z para restaurar o clima ao sair da região.');
-
-
-// Validate external image URIs referenced inside embedded GLB assets (Kenney Retro Urban Kit).
-const kenneyUrbanSource = fs.readFileSync(path.join(srcDir, 'assets/kenney-urban-kit.js'), 'utf8');
-const embeddedGlbs = [...kenneyUrbanSource.matchAll(/"([^\"]+)"\s*:\s*"([A-Za-z0-9+/=]+)"/g)];
-const textureUris = new Set();
-for (const [, assetName, base64] of embeddedGlbs) {
-  try {
-    const bytes = Buffer.from(base64, 'base64');
-    if (bytes.toString('ascii', 0, 4) !== 'glTF' || bytes.length < 20) continue;
-    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    let offset = 12;
-    while (offset + 8 <= bytes.length) {
-      const length = view.getUint32(offset, true);
-      const type = view.getUint32(offset + 4, true);
-      offset += 8;
-      if (offset + length > bytes.length) break;
-      if (type === 0x4e4f534a) {
-        const json = JSON.parse(bytes.toString('utf8', offset, offset + length).replace(/\0+$/, ''));
-        for (const image of json.images || []) {
-          if (image.uri && !/^(?:data:|https?:)/i.test(image.uri)) textureUris.add(image.uri);
-        }
-        break;
-      }
-      offset += length;
-    }
-  } catch (error) {
-    errors.push(`GLB embarcado inválido em KA.${assetName}: ${error.message}`);
+const legacyFiles = walk(path.join(srcDir, 'legacy')).filter(file => file.endsWith('.js'));
+for (const file of legacyFiles) {
+  const source = fs.readFileSync(file, 'utf8');
+  if (/requestAnimationFrame\s*\(\s*loop\s*\)/.test(source)) {
+    errors.push(`${path.relative(root, file)} ainda tenta controlar o RAF; o ciclo pertence a GameEngine.`);
   }
 }
-for (const uri of textureUris) {
-  const texturePath = path.resolve(publicDir, uri);
-  if (!texturePath.startsWith(publicDir + path.sep)) errors.push(`URI de textura fora de public/: ${uri}`);
-  else if (!fs.existsSync(texturePath)) errors.push(`Textura referenciada por GLB ausente: public/${uri}`);
+if (legacyPaths.some(file => file.includes('12-missions-and-population.js'))) {
+  errors.push('O antigo módulo monolítico de missões/população ainda está no bootstrap.');
 }
-if (textureUris.size === 0) errors.push('Nenhuma textura externa foi identificada nos GLBs Kenney embarcados.');
-const gameplaySource = fs.readFileSync(path.join(srcDir, 'systems/gameplay/gameplay-runtime.js'), 'utf8');
-if (/\binter\.forEach\s*\(/.test(gameplaySource)) errors.push('GameplayRuntime ainda referencia o identificador indefinido "inter"; use core.interactions injetado.');
-if (!/interactions\.forEach\s*\(/.test(gameplaySource)) errors.push('Minimapa precisa desenhar os pontos a partir de interactions injetado.');
 
-const version = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
-if (version !== '6.7.4') errors.push(`Versão esperada 6.7.4; recebida ${version}.`);
-if (fs.existsSync(path.join(srcDir, 'legacy')) || fs.existsSync(path.join(srcDir, 'core/legacy-loader.js'))) {
-  errors.push('A camada legacy ainda está dentro de public/src.');
-}
+const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+if (packageJson.version !== '6.4.0') errors.push(`Versão do package.json deveria ser 6.4.0; atual: ${packageJson.version}.`);
 
 if (errors.length) {
   console.error('[NEXUS CHECK] Falhas encontradas:');
   for (const error of errors) console.error(`\n- ${error}`);
   process.exit(1);
 }
-console.log(`[NEXUS CHECK] OK — ${sourceFiles.length} arquivos JS verificados, ${districts.length} builders nativos, zero adaptadores ativos e zero callbacks globais customizados.`);
+console.log(`[NEXUS CHECK] OK — ${sourceFiles.length} arquivos JS verificados, ${uniqueLegacyPaths.length} adaptadores ativos, ${nativeDistricts.length} distritos ES Modules, controllers de engine/input/áudio/interação integrados.`);

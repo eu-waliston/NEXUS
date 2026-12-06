@@ -1,6 +1,6 @@
 /** GameEngine — controla o ciclo requestAnimationFrame e o ciclo de vida da engine. */
 export class GameEngine {
-  constructor(runtime, { events = null, requestFrame, cancelFrame } = {}) {
+  constructor(runtime, { events = null, requestFrame = globalThis.requestAnimationFrame?.bind(globalThis), cancelFrame = globalThis.cancelAnimationFrame?.bind(globalThis) } = {}) {
     if (!runtime || typeof runtime.frame !== 'function') throw new TypeError('GameEngine precisa de runtime.frame(now).');
     if (typeof requestFrame !== 'function') throw new Error('requestAnimationFrame não está disponível.');
     this.runtime = runtime;

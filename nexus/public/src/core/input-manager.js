@@ -1,7 +1,6 @@
 /** InputManager owns keyboard, pointer, gamepad and touch input with per-source key state. */
 export class InputManager {
-  constructor({ windowRef, documentRef, canvas, keys = {}, camera, interactions, getState = () => ({}), getSensitivity = () => 1, actions = {}, events = null } = {}) {
-    if (!windowRef || !documentRef) throw new TypeError('InputManager requer windowRef e documentRef injetados.');
+  constructor({ windowRef = globalThis.window, documentRef = globalThis.document, canvas, keys = {}, camera, interactions, getState = () => ({}), getSensitivity = () => 1, actions = {}, events = null } = {}) {
     if (!canvas) throw new TypeError('InputManager precisa do canvas do jogo.');
     this.window = windowRef;
     this.document = documentRef;
@@ -16,7 +15,6 @@ export class InputManager {
     this.sources = new Map();
     this.previousButtons = new Map();
     this.dragging = false;
-    this.pointerWasLocked = false;
     this.joystickId = null;
     this.joystickCenter = null;
     this.cameraTouch = null;
@@ -106,13 +104,8 @@ export class InputManager {
       }
     };
     const pointerLockChange = () => {
-      const hasPointerLock = this.document.pointerLockElement === this.canvas;
-      const lostPointerLock = this.pointerWasLocked && !hasPointerLock;
-      this.pointerWasLocked = hasPointerLock;
       const state = this.getState();
-      // A primeira tentativa pode ser recusada pelo navegador; só pause quando
-      // o jogador realmente perder uma captura que já estava ativa.
-      if (lostPointerLock && state.started && !state.termOpen && !state.paused) this.actions.pause?.();
+      if (!this.document.pointerLockElement && state.started && !state.termOpen && !state.paused) this.actions.pause?.();
     };
     this.#listen(this.window, 'keydown', keydown);
     this.#listen(this.window, 'keyup', keyup);
@@ -122,8 +115,7 @@ export class InputManager {
     this.#listen(this.document, 'pointerlockchange', pointerLockChange);
     this.#listen(this.window, 'keydown', event => this.#handleBindingEvent(event), true);
     this.#listen(this.window, 'keyup', event => this.#handleBindingEvent(event), true);
-    // O botão de boot pertence ao BootController; InputManager cuida apenas
-    // de entrada durante a partida e dos controles de pausa/retomada.
+    this.#listen(this.document?.getElementById('go'), 'click', () => this.actions.start?.());
     this.#listen(this.document?.getElementById('resume'), 'click', () => this.actions.resume?.());
 
     if (this.window.matchMedia?.('(pointer:coarse)').matches) this.document?.getElementById('touch')?.classList.remove('hide');

@@ -1,7 +1,6 @@
 /** AudioManager owns WebAudio lifecycle, UI volumes, synth effects and spatial listener. */
 export class AudioManager {
-  constructor({ THREE = null, windowRef, documentRef, onSave = () => {} } = {}) {
-    if (!windowRef || !documentRef) throw new TypeError('AudioManager requer windowRef e documentRef injetados.');
+  constructor({ THREE = null, windowRef = globalThis.window, documentRef = globalThis.document, onSave = () => {} } = {}) {
     this.THREE = THREE;
     this.window = windowRef;
     this.document = documentRef;

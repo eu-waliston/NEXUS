@@ -1,121 +1,109 @@
-# NEXUS — Night City v6.7.4
+# NEXUS — Night City v6.4.0
 
-Mundo aberto cyberpunk em terceira pessoa, construído com Three.js e JavaScript ES Modules nativos.
+> Mundo aberto cyberpunk em terceira pessoa. A v6.4 extrai PlayerController, CameraController, Renderer, InputManager, AudioManager e InteractionSystem para ES Modules com dependências explícitas, preservando adaptadores de compatibilidade para o runtime existente.
 
-A v6.7 introduz a arquitetura **Resource & Lifecycle**: gerenciamento compartilhado de recursos GPU, pools reutilizáveis para entidades, streaming de distritos e NPCs por distância e telemetria de desempenho.
+## Executar localmente
 
-## Executar
-
-Requisito: Node.js 18 ou superior. Não há dependências npm obrigatórias.
+Requisitos: Node.js 18+ e navegador com suporte a WebGL.
 
 ```bash
-npm run check
-npm test
-npm run build
 npm run start
-```
+# http://localhost:3000/
 
-Abra `http://localhost:3000/`. Para usar outra porta:
-
-```bash
+# Se a porta 3000 já estiver ocupada:
 PORT=3001 npm run start
 ```
 
-## Arquitetura v6.7
+Não há dependências npm obrigatórias para execução. O servidor local usa APIs nativas do Node.js.
 
-### Resource lifecycle
+## Desenvolvimento
 
-- `src/systems/lifecycle/resource-manager.js`: leases com contagem de referências e proprietários. Geometrias, materiais, texturas, render targets e skeleton resources só são liberados quando o último lease termina.
-- `src/systems/lifecycle/object-pool.js`: pool genérico com `create`, `reset`, `destroy` e limite de objetos ociosos por chave.
-- `src/world/district-scope.js`: cada distrito registra objetos de cena, leases, colisores, interações, callbacks de update, timers e nós DOM que pertencem à região.
-- `src/assets/runtime/asset-registry.js`: cache de GLTF, deduplicação de requisições pendentes, clones e ownership do asset fonte.
+```bash
+npm run check  # sintaxe, imports, módulos ativos e fronteira legada
+npm test       # testes unitários de controllers, sistemas e contratos
+npm run build  # validação estática antes da publicação
+```
 
-### Entidades reutilizáveis
-
-- `src/entities/robots/robot-rig-factory.js`: reutiliza NPCs por variante visual; o limite do bootstrap é de dois NPCs ociosos por variante. A instância retém seus recursos enquanto estiver ativa ou no pool.
-- `src/entities/vehicles/vehicle-registry.js`: registra veículos por categoria e usa `ObjectPool` para registros removidos e posteriormente reutilizados.
-- `src/entities/vehicles/vehicle-asset-loader.js`: invalida montagens GLB assíncronas quando um registro é removido/reciclado, desmonta o modelo e libera seu lease.
-- `src/systems/npc/npc-manager.js`: ativa personagens e rotas próximas, remove interações/colisores ao afastar-se e devolve os rigs ao pool.
-
-### Streaming de distritos
-
-`src/systems/lifecycle/district-streamer.js` aplica raio de carga/descarga com histerese. `primeAsync()` carrega as regiões próximas ao spawn cedendo o controle ao navegador entre regiões; durante o jogo, no máximo uma transição de região é processada por tick no bootstrap.
-
-| Região | Builders streamed | Carga | Descarga |
-|---|---|---:|---:|
-| Central City | `central-city` | 165 m | 225 m |
-| Kenney Props | `kenney-props` | 145 m | 205 m |
-| Plaza & Crossings | `plaza-and-crossings` | 170 m | 230 m |
-| Submundo | `underworld-foundation`, `underworld` | 210 m | 270 m |
-
-O Submundo agora é construído em `underworld-foundation.js` e `underworld.js`, carregados como uma única região. A geometria da sua fundação não fica mais embutida em `expanded-world.js`.
-
-**Parte do mundo permanece persistente de propósito:** `expanded-world`, `districts-and-transit` e `ambient-landscape` formam a espinha dorsal visual/viária. Manter as vias principais carregadas impede que o asfalto desapareça sob os veículos enquanto as construções e props locais são carregados/descarregados.
-
-### Streaming de NPCs
-
-O `NPCManager` usa raio ativo de 165 m e raio de descarga de 225 m. A cada 0,75 s verifica perfis e rotas; no máximo quatro novos registros são ativados por atualização de streaming. Ao descarregar, remove colisores, interações e referências do mundo antes de devolver o robô ao pool.
-
-### Telemetria
-
-`src/systems/performance/performance-monitor.js` publica amostras pelo EventBus (`performance:sample`) com FPS, tempo médio e p95 de frame, contagens do renderer, estimativa dos recursos gerenciados, cache de assets, pools, NPCs e regiões streamed. `performance.memory.usedJSHeapSize` é opcional e só aparece quando o navegador disponibiliza essa API.
-
-As estimativas em bytes do ResourceManager são aproximadas: buffer attributes são contados pelo tamanho dos arrays e texturas por largura × altura × 4. Não representam a memória física total do driver/GPU.
-
-## Estrutura principal
+## Estrutura
 
 ```text
 nexus/
 ├── public/
 │   ├── index.html
-│   ├── vendor/
+│   ├── vendor/                    # Three.js, GLTFLoader e pós-processamento
 │   └── src/
-│       ├── assets/runtime/
-│       ├── core/ engine/ entities/
+│       ├── main.js                # composição e bootstrap v6.4
+│       ├── core/                  # EventBus, WorldContext, InputManager e loader
+│       ├── engine/                # Renderer, CameraController e GameEngine
+│       ├── world/
+│       │   ├── world-builder.js   # registro, estágios, rollback e dispose
+│       │   ├── road-network.js    # rotas suavizadas
+│       │   └── districts/         # seis builders ES Modules
+│       ├── entities/
+│       │   ├── player/            # PlayerController e rig atual
+│       │   └── vehicles/          # VehicleRegistry
 │       ├── systems/
-│       │   ├── lifecycle/
-│       │   ├── npc/ quests/ traffic/
-│       │   └── performance/ persistence/ audio/ interaction/
-│       ├── ui/ data/ config/ styles/
-│       └── world/
-│           ├── districts/
-│           ├── builders/
-│           └── district-scope.js
-├── docs/
-├── scripts/
-├── tests/
-├── package.json
-└── server.js
+│       │   ├── quests/            # progresso, objetivos e recompensas
+│       │   ├── npc/               # população, diálogos e percursos
+│       │   ├── traffic/           # tráfego terrestre e aéreo
+│       │   ├── audio/             # AudioManager e áudio espacial
+│       │   ├── interaction/       # InteractionSystem e proximidade
+│       │   └── persistence/       # adaptador localStorage
+│       ├── data/                  # missões, NPCs, props e assets
+│       ├── assets/                # registries de assets incorporados
+│       ├── config/                # perfis de qualidade
+│       ├── styles/                # CSS externo
+│       └── legacy/                # sete adaptadores temporários
+├── tests/                         # testes unitários dos módulos e contratos
+├── scripts/                       # checagens e tarefas de desenvolvimento
+├── docs/                          # arquitetura, migração e snapshots históricos
+├── server.js
+└── package.json
 ```
 
-## Eventos úteis
+## Engine e controllers (v6.4)
 
-- `resources:disposed`
-- `pool:acquired`, `pool:released`, `pool:reused`, `pool:created`
-- `stream:primed`, `stream:district-loaded`, `stream:district-unloaded`, `stream:district-error`
-- `npcs:stream-updated`, `npc:spawned`, `npc:unloaded`
-- `performance:sample`
+- **PlayerController:** movimentação, gravidade, salto, colisores e animação do rig de jogador existente.
+- **CameraController:** câmera em terceira pessoa, rotação por mouse/toque/gamepad, obstruções, intro e FOV de corrida.
+- **Renderer:** instância WebGL, redimensionamento, perfis de qualidade, composer e saída final.
+- **InputManager:** teclado, remapeamento com verificação de conflito, pointer lock, gamepad e controles de toque. Mantém o estado das teclas por origem para evitar que um dispositivo solte uma tecla ainda pressionada por outro.
+- **AudioManager:** ciclo de vida WebAudio, volumes, efeitos sintetizados, trilha procedural e listener espacial.
+- **InteractionSystem:** registro de interações, proximidade, foco, marcadores, prompt, ativação e descarte.
 
-## Validação e limites conhecidos
+O bootstrap cria Renderer e AudioManager antes do core legado. PlayerController, CameraController, InputManager e InteractionSystem são ligados após a criação da cena, câmera, rig, teclas e interações iniciais. A instância do InputManager é preservada após `install()` e exposta ao loop, aos adaptadores de gameplay e ao objeto `NEXUS_MODULES`.
 
-`npm run check` valida sintaxe, imports locais, builders registrados e contratos da arquitetura. `npm test` executa os testes unitários/integrados dos sistemas sem depender de WebGL real.
+## Sistemas e módulos
 
-A automação deste pacote não substitui uma sessão visual de navegador com WebGL. Recomenda-se conferir a entrada/saída do Submundo, transições de distrito, tráfego nas bordas e a telemetria em uma máquina de destino. Os GLBs de veículos dependem das URLs externas configuradas no `VehicleAssetLoader`; mantenha conexão ativa para carregá-los.
+- **WorldContext:** fachada de dependências para builders, com getters/setters explícitos do runtime e serviços injetados. Novas dependências implícitas são rejeitadas.
+- **WorldBuilder:** registra módulos nativos e adaptadores antigos, constrói estágios em ordem e faz rollback do estágio se um builder falhar.
+- **District builders:** Central City, Expanded World, Districts & Transit, Underworld, Plaza & Crossings e Ambient Landscape exportam `build(context)` e retornam descarte.
+- **RoadNetwork:** cria rotas fechadas suavizadas, valida vértices e administra o ciclo de vida dos dados das rotas.
+- **VehicleRegistry:** classifica veículos por distrito/categoria, remove duplicações e permite que cada distrito descarte seus próprios registros.
+- **QuestSystem:** estado, progresso, marcadores, recompensas, reset e eventos de missões secundárias.
+- **NPCManager:** criação dos NPCs adicionais, diálogos, rotas de pedestres, atualização e descarte. Os habitantes dos distritos ainda utilizam a factory de robôs herdada por meio de uma ponte de callback.
+- **TrafficSystem:** atualização de tráfego terrestre e aéreo, obstáculos/pedestres, desaceleração, colisão com jogador e sinalização de viaturas. As rotas são descritas pelo `RoadNetwork`.
+- **GameEngine:** ciclo `requestAnimationFrame`, start/stop/dispose e tratamento de erros. A atualização/renderização de cena ainda passa pelo adaptador de runtime do core.
 
-## Hotfix 6.7.1
+## Fronteira temporária de compatibilidade
 
-A versão 6.7.1 corrige o identificador `inter` não declarado no minimapa e inclui mapas procedurais locais para todas as texturas externas referenciadas pelos GLBs do Kenney Retro Urban Kit. As imagens ficam em `public/Textures/` e evitam as respostas 404 observadas na v6.7.0. Consulte `docs/CHANGELOG-v6.7.2.md`.
+A v6.4 mantém sete scripts clássicos: dois de core/story, dois de sistemas, dois de entidades e um adaptador de assets Kenney. Os seis antigos builders de distrito não são mais carregados. Seus snapshots foram movidos para `docs/archive/legacy-district-builders/` apenas como referência histórica.
 
+Os adaptadores restantes continuam em `public/src/legacy/` e são carregados em ordem determinística por `legacy-loader.js`, porque seus bindings lexicais ainda são compartilhados entre core, story, tráfego e character factory. Os builders nativos não acessam esses bindings diretamente: recebem `WorldContext`.
 
-## Hotfix 6.7.2 — Boot flow
+Para código novo: usar ES Modules, dependências injetadas, dados separados e `dispose()` para listeners, objetos de cena, callbacks, rotas ou entidades registradas.
 
-A v6.7.2 separa a ação do botão Entrar na Cidade do InputManager, usando `BootController` com delegação de clique; o botão permanece oculto e desabilitado até `GameEngine.start()` confirmar a prontidão, com tratamento explícito de falha. `CoreRuntime.startGame()` agora prioriza a transição visual e isola falhas não críticas de áudio/Pointer Lock. O InputManager só pausa quando perde uma captura de Pointer Lock previamente ativa.
+## Compatibilidade de saves
 
+O adaptador de persistência mantém a separação entre dados da campanha e preferências do usuário. A v6.4 não altera deliberadamente as chaves existentes de save. Faça backup do progresso local antes de testar alterações extensas.
 
-## Hotfix 6.7.3 — Boot & Rendering Optimization
+## Assets e licenças
 
-A v6.7.3 mantém a cena inicial animada, mas adia a simulação de gameplay até a partida começar. A chuva só atualiza partículas durante a partida ativa, os callbacks de tráfego/NPCs/distritos ficam suspensos no boot e enquanto o jogo está pausado, e os reflexos do asfalto usam um cubemap neon estático em vez de seis renderizações adicionais da cidade. A seleção automática de qualidade agora considera GPU e memória disponíveis, usa qualidade conservadora em Intel HD/Mesa e limita o DPR máximo automático.
+Modelos e texturas incorporados estão organizados em `public/src/assets/`; bibliotecas locais ficam em `public/vendor/`. Os veículos GLB adicionais ainda podem depender de CDN e conexão com a internet. Consulte `CREDITS.md`.
 
-## Hotfix 6.7.4 — Cooperative Boot & Frame Pacing
+## Publicação
 
-A v6.7.4 inicia o loop de renderização assim que o CoreRuntime e os controles essenciais estão prontos, mantendo o botão de entrada bloqueado até a cidade terminar de carregar. Os builders persistentes, os props do personagem e as regiões próximas ao spawn agora cedem o controle ao navegador entre etapas, permitindo que a tela de boot continue sendo atualizada. O spawn inicial de NPCs é adiado e distribuído em lotes depois do início da partida. No menu e durante pausa, o runtime limita a atualização/renderização a 30 FPS e evita Raycaster repetido da câmera estática. O renderer usa contexto sem multisampling e preferência de baixo consumo; o perfil alto também limita DPR e chuva.
+`vercel.json` publica a pasta `public/` como site estático. `public/index.html` importa `src/main.js` como ES Module.
+
+## Validação
+
+`npm run check`, `npm test` e `npm run build` verificam sintaxe, imports, contratos dos módulos e testes isolados. A inspeção visual de WebGL, colisões, animações e desempenho final continua dependendo de execução em navegador com aceleração gráfica.

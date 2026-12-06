@@ -23,7 +23,3 @@ label{display:block;margin:8px 0}input[type=range]{width:180px;vertical-align:mi
 .panel{max-height:92vh;overflow:auto}#keys button{font-size:12px;padding:4px 8px}
 #hud>#touch{inset:0}#touch>*{position:fixed;pointer-events:auto;touch-action:none}#joy{left:18px;bottom:24px;width:120px;height:120px;border-radius:50%;border:2px solid rgba(0,229,255,.5);background:rgba(0,229,255,.08)}
 #bj{right:18px;bottom:24px}#be{right:110px;bottom:80px}#br{right:18px;bottom:96px}#bp{right:16px;top:216px}
-
-button:disabled{opacity:.48;cursor:wait;filter:saturate(.45)}
-button[aria-busy="true"]::after{content:' ·';animation:boot-pulse .8s steps(2,end) infinite}
-@keyframes boot-pulse{50%{opacity:.25}}

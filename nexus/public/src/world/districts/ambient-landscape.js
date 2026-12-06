@@ -18,10 +18,11 @@ export function build(context) {
      [352,448].forEach((x,i)=>{const p=new THREE.Mesh(new THREE.CylinderGeometry(.28,.42,2.3,7),makeMaterial(0x251820));p.position.set(x,1.15,0);scene.add(p);const r=new THREE.Mesh(new THREE.TorusGeometry(.48,.045,6,18),new THREE.MeshBasicMaterial({color:i?CY:RED}));r.rotation.x=Math.PI/2;r.position.set(x,1.7,0);scene.add(r);});
     
 
-    scope.capture();
+    scope.captureGlobals();
     context.events?.emit('district:built', { name: 'ambient-landscape' });
     return () => scope.dispose();
   } catch (error) {
+    scope.captureGlobals();
     scope.dispose();
     throw new Error('Falha ao construir o distrito ambient-landscape: ' + error.message, { cause: error });
   }
