@@ -51,10 +51,11 @@ export function build(context) {
      }
     
 
-    scope.capture();
+    scope.captureGlobals();
     context.events?.emit('district:built', { name: 'plaza-and-crossings' });
     return () => scope.dispose();
   } catch (error) {
+    scope.captureGlobals();
     scope.dispose();
     throw new Error('Falha ao construir o distrito plaza-and-crossings: ' + error.message, { cause: error });
   }

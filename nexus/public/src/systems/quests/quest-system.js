@@ -11,6 +11,8 @@ export class QuestSystem {
     this.events = events;
     this.markers = [];
     this.interactions = [];
+    this.completeHandler = null;
+    this.startHandler = null;
     this.disposeObjectiveWrapper = null;
     this.initialized = false;
   }
@@ -24,6 +26,12 @@ export class QuestSystem {
     Object.keys(this.definitions).forEach(id => this.#syncMarkers(id));
     this.disposeObjectiveWrapper = this.runtime.wrapObjective?.(() => this.renderObjective()) || null;
 
+    if (typeof window !== 'undefined') {
+      this.completeHandler = id => this.complete(id);
+      this.startHandler = id => this.start(id);
+      window.__nexusQuestComplete = this.completeHandler;
+      window.__nexusQuestStart = this.startHandler;
+    }
 
     this.initialized = true;
     this.events?.emit('quests:initialized', { ids: Object.keys(this.definitions) });
@@ -134,8 +142,7 @@ export class QuestSystem {
     const current = activeId === 'industry' ? (this.runtime.flags.valves || 0) : state.found.length;
     const target = this.runtime.objectiveElement;
     if (target) {
-      const row = this.runtime.document?.createElement?.('div');
-      if (!row) return;
+      const row = document.createElement('div');
       row.style.color = '#00e5ff';
       row.textContent = `MISSÃO: ${definition.name} · ${current}/${definition.count}`;
       target.appendChild(row);
@@ -175,6 +182,10 @@ export class QuestSystem {
     this.disposeObjectiveWrapper = null;
     if (typeof this.runtime.removeInteraction === 'function') this.interactions.forEach(item => this.runtime.removeInteraction(item));
     this.interactions.length = 0;
+    if (typeof window !== 'undefined') {
+      if (window.__nexusQuestComplete === this.completeHandler) delete window.__nexusQuestComplete;
+      if (window.__nexusQuestStart === this.startHandler) delete window.__nexusQuestStart;
+    }
     this.initialized = false;
     this.events?.emit('quests:disposed', {});
   }

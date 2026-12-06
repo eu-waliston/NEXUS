@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createStorageAdapter } from '../public/src/systems/persistence/storage.js';
 import { createEventBus } from '../public/src/core/event-bus.js';
-import { getQualityProfiles, getRecommendedQuality } from '../public/src/config/quality.js';
+import { getQualityProfiles } from '../public/src/config/quality.js';
 import { SIDE_QUESTS } from '../public/src/data/side-quests.js';
 import { CENTRAL_NPC_DIALOGUES, ROBOT_PALETTES } from '../public/src/data/npc-config.js';
 import { KENNEY_PROP_PLACEMENT } from '../public/src/data/prop-placement.js';
@@ -37,8 +37,8 @@ test('event bus supports subscription, emit and unsubscribe', () => {
 test('quality profiles keep the three supported levels', () => {
   const profiles = getQualityProfiles(3);
   assert.equal(profiles.length, 3);
-  assert.deepEqual(profiles.map(x => x.rain), [600, 1800, 2800]);
-  assert.equal(profiles[2].pr, 1.25);
+  assert.deepEqual(profiles.map(x => x.rain), [1200, 2800, 5000]);
+  assert.equal(profiles[2].pr, 2);
 });
 
 test('mission, NPC and prop definitions are now data-only modules', () => {
@@ -54,13 +54,4 @@ test('embedded asset packages remain available after extraction', () => {
   assert.ok(Object.keys(EMBEDDED_ASSETS.KB).length > 0);
   assert.ok(Object.keys(EMBEDDED_ASSETS.KA).length > 0);
   assert.ok(EMBEDDED_ASSETS.KB.Character);
-});
-
-
-test('qualidade automática considera GPU, memória e dispositivo em vez de confiar só nos núcleos', () => {
-  assert.equal(getRecommendedQuality({ hardwareConcurrency: 8, gpuRenderer: 'Mesa Intel(R) HD Graphics 4000' }), 0);
-  assert.equal(getRecommendedQuality({ hardwareConcurrency: 8, deviceMemory: 4, gpuRenderer: 'desconhecida' }), 0);
-  assert.equal(getRecommendedQuality({ hardwareConcurrency: 8, gpuRenderer: 'desconhecida' }), 1);
-  assert.equal(getRecommendedQuality({ hardwareConcurrency: 8, deviceMemory: 16, gpuRenderer: 'NVIDIA GeForce RTX 3060' }), 2);
-  assert.equal(getRecommendedQuality({ hardwareConcurrency: 8, pointerCoarse: true }), 0);
 });

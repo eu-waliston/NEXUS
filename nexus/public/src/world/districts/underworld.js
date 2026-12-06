@@ -4,13 +4,9 @@ import { beginDistrictScope } from '../district-scope.js';
 export function build(context) {
   if (!context) throw new TypeError('build(context) exige o contexto do NEXUS.');
   const { S, THREE, add, addCol, player, scene, signMesh } = context;
-  const scope = beginDistrictScope(context, 'underworld');
-  const spawnNPC = (index, animation, x, z, rotation = 0) => {
-    const npc = context.robots.createNPC(index, animation, x, z, rotation);
-    context.addNPC(npc);
-    scope.registerDispose(() => { context.removeNPC(npc); npc.dispose?.(); });
-    return npc;
-  };
+  let liveTick = context.liveTick;
+  let npcTick = context.npcTick;
+  const scope = beginDistrictScope(context, 'underworld', { globalKeys: ['__npcReady'] });
   try {
     
      const CX=400,H=Math.PI/2,CY=0x00E5FF,MG=0xFF00A8,RED=0xff174f,OR=0xFF7A1A,YE=0xFCEE0A;
@@ -19,7 +15,7 @@ export function build(context) {
      const groundPanel=(w,d,x,z,c,opacity=.55)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshBasicMaterial({color:c,transparent:opacity<1,opacity,side:THREE.DoubleSide,depthWrite:false}));m.rotation.x=-H;m.position.set(x,.055,z);scene.add(m);return m;};
      const neon=(txt,c,w,h,x,y,z,ry=0)=>{const m=signMesh(txt,c,w,h,x,y,z,ry);m.material.side=THREE.DoubleSide;m.material.transparent=true;return m;};
      const light=(c,i,x,y,z,d)=>{const l=new THREE.PointLight(c,i,d);l.position.set(x,y,z);scene.add(l);return l;};
-     const interact=(x,z,label,lines,goods)=>add(x,z,3,label,()=>context.openShop?.({n:label,l:lines,g:goods||0}),0,()=>player.position.x<100,2.6);
+     const interact=(x,z,label,lines,goods)=>add(x,z,3,label,()=>window.__openShop({n:label,l:lines,g:goods||0}),0,()=>player.position.x<100,2.6);
      // BANCO NEXUS: fachada agora aponta para a avenida (x=68), com caixa e vestíbulo.
      const atmBody=box(.8,1.55,.52,64.1,.78,28,std(0x111d2c,.35,.85));
      box(.66,.48,.08,64.1,1.42,27.72,bas(0x07121e));box(.48,.08,.05,64.1,1.08,27.68,bas(CY));
@@ -32,7 +28,7 @@ export function build(context) {
      box(.06,2.8,.08,62.34,1.8,36,bas(CY));
      neon('ENTRADA // CLIENTES',YE,4.2,.55,62.25,4.8,36,H);
      groundPanel(3.8,7,64.2,36,0x00e5ff,.12);light(CY,.9,64.3,3.1,36,12);
-     add(65.3,36,2.8,'Entrar no saguão bancário',()=>{context.openShop?.({n:'NEXUS BANK // Atendimento',l:['Bem-vindo. Toda transação deixa um rastro. Nem todo rastro chega à superfície.','A segurança é automatizada. A vigilância, também.'],g:[['Apagar taxa de consulta',12,'i']]});},0,()=>player.position.x<100,2.6);
+     add(65.3,36,2.8,'Entrar no saguão bancário',()=>{window.__openShop({n:'NEXUS BANK // Atendimento',l:['Bem-vindo. Toda transação deixa um rastro. Nem todo rastro chega à superfície.','A segurança é automatizada. A vigilância, também.'],g:[['Apagar taxa de consulta',12,'i']]});},0,()=>player.position.x<100,2.6);
      // Perímetro viário contínuo do Submundo: duas ruas horizontais + duas ligações laterais.
      groundPanel(122,7,CX,-43,0x18111b,.88);groundPanel(122,7,CX,43,0x160d16,.88);
      groundPanel(7,86,CX-56,0,0x17131a,.9);groundPanel(7,86,CX+56,0,0x17131a,.9);
@@ -89,12 +85,13 @@ export function build(context) {
      // Pedestrian guide lights tie the old 100m core to the new districts.
      for(let z=-40;z<=40;z+=20){const a=box(.09,4,.09,CX-50,2,z,std(0x303442,.4,.8));const b=box(.09,4,.09,CX+50,2,z,std(0x303442,.4,.8));const l=box(.55,.12,.28,CX-50,4.1,z,bas(z<0?MG:OR));box(.55,.12,.28,CX+50,4.1,z,bas(z<0?MG:OR));}
      // New inhabitants are attached after the existing NPC factory finishes loading its character rig.
-     const extraNpcs=[],extraWalkers=[];
+     const previousReady=window.__npcReady;let extraNpcs=[],extraWalkers=[];
+     window.__npcReady=mkN=>{
       if(previousReady)previousReady(mkN);
       const addNpc=(id,anim,x,z,ry,name,lines,goods)=>{
-       const o=spawnNPC(id,anim,CX+x,z,ry);extraNpcs.push(o);addCol(CX+x,z,.7,.7,2);
+       const o=mkN(id,anim,CX+x,z,ry);extraNpcs.push(o);addCol(CX+x,z,.7,.7,2);
        const v={n:name,l:lines,g:goods||0};
-       add(CX+x,z+(z<0?3.1:-3.1),2.8,'Falar com '+name,()=>context.openShop?.(v),0,()=>player.position.x>300,2.6);
+       add(CX+x,z+(z<0?3.1:-3.1),2.8,'Falar com '+name,()=>window.__openShop(v),0,()=>player.position.x>300,2.6);
        return o;
       };
       // Velvet Row staff, performers and fixers.
@@ -116,17 +113,22 @@ export function build(context) {
        [[CX+48,62],[CX+48,52],[CX+24,52],[CX+24,62]],
        [[CX-5,-45],[CX-5,-30],[CX+5,-30],[CX+5,-45]]
       ];
-      paths.forEach((pts,i)=>{const o=spawnNPC(i+1,'Walk',pts[0][0],pts[0][1],0);extraWalkers.push({...o,pts,k:1,v:1.15+(i%3)*.18});});
-      scope.registerUpdate((_time,dt)=>{if(context.paused||context.termOpen||player.position.x<300)return;const p=player.position;
+      paths.forEach((pts,i)=>{const o=mkN(i+1,'Walk',pts[0][0],pts[0][1],0);extraWalkers.push({...o,pts,k:1,v:1.15+(i%3)*.18});});
+      const oldTick=npcTick;
+      npcTick=dt=>{if(oldTick)oldTick(dt);if(context.paused||context.termOpen||player.position.x<300)return;const p=player.position;
        extraNpcs.forEach(n=>{n.mx.update(dt);const dx=p.x-n.root.position.x,dz=p.z-n.root.position.z;if(dx*dx+dz*dz<100&&Math.abs(p.y-n.root.position.y)<8){const a=Math.atan2(dx,dz)-n.root.rotation.y;n.root.rotation.y+=Math.atan2(Math.sin(a),Math.cos(a))*Math.min(1,dt*3);}});
-       extraWalkers.forEach(w=>{w.mx.update(dt);const t=w.pts[w.k],r=w.root.position,dx=t[0]-r.x,dz=t[1]-r.z,L=Math.hypot(dx,dz);if(L<.45){w.k=(w.k+1)%w.pts.length;return;}const step=Math.min(L,w.v*dt),nx=r.x+dx/L*step,nz=r.z+dz/L*step;if(!context.canNPCMove(nx,nz,.42,0)){w.k=(w.k+1)%w.pts.length;return;}r.x=nx;r.z=nz;const a=Math.atan2(dx,dz)-w.root.rotation.y;w.root.rotation.y+=Math.atan2(Math.sin(a),Math.cos(a))*Math.min(1,dt*6);});
-      });
-     scope.registerUpdate((_time,dt)=>clubBeat());
+       extraWalkers.forEach(w=>{w.mx.update(dt);const t=w.pts[w.k],r=w.root.position,dx=t[0]-r.x,dz=t[1]-r.z,L=Math.hypot(dx,dz);if(L<.45){w.k=(w.k+1)%w.pts.length;return;}const step=Math.min(L,w.v*dt),nx=r.x+dx/L*step,nz=r.z+dz/L*step;if(window.__npcCanMove&&!window.__npcCanMove(nx,nz,.42,0)){w.k=(w.k+1)%w.pts.length;return;}r.x=nx;r.z=nz;const a=Math.atan2(dx,dz)-w.root.rotation.y;w.root.rotation.y+=Math.atan2(Math.sin(a),Math.cos(a))*Math.min(1,dt*6);});
+      };
+     };
+     const oldLive=liveTick;liveTick=(T,dt)=>{if(oldLive)oldLive(T,dt);clubBeat();};
     
-    scope.capture();
+  context.liveTick = liveTick;
+  context.npcTick = npcTick;
+    scope.captureGlobals();
     context.events?.emit('district:built', { name: 'underworld' });
     return () => scope.dispose();
   } catch (error) {
+    scope.captureGlobals();
     scope.dispose();
     throw new Error('Falha ao construir o distrito underworld: ' + error.message, { cause: error });
   }

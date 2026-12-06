@@ -231,32 +231,6 @@ test('InputManager tracks simultaneous input sources and applies conflict-safe r
   assert.equal(manager.installed, false);
 });
 
-
-test('InputManager só pausa quando perde um Pointer Lock que estava ativo', () => {
-  const { window, document, canvas } = makeInputEnvironment();
-  let paused = 0;
-  const state = { started: true, paused: false, termOpen: false };
-  const manager = new InputManager({
-    windowRef: window, documentRef: document, canvas,
-    getState: () => state,
-    actions: { pause() { paused += 1; state.paused = true; } },
-  });
-  manager.install();
-
-  // Tentativa inicial recusada não pode pausar uma partida recém-iniciada.
-  document.pointerLockElement = null;
-  document.dispatchEvent(new FakeEvent('pointerlockchange'));
-  assert.equal(paused, 0);
-
-  // Captura obtida e perdida depois: aí sim pausa.
-  document.pointerLockElement = canvas;
-  document.dispatchEvent(new FakeEvent('pointerlockchange'));
-  document.pointerLockElement = null;
-  document.dispatchEvent(new FakeEvent('pointerlockchange'));
-  assert.equal(paused, 1);
-  manager.dispose();
-});
-
 test('AudioManager initializes gracefully, manages volumes, sound and listener, then disposes', () => {
   const { window, document, elements } = makeInputEnvironment();
   let timerId = 0;

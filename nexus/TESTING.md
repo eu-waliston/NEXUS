@@ -1,6 +1,9 @@
-# NEXUS v6.7.2 — checklist de regressão
+# NEXUS v6.4.0 — checklist de regressão
 
 ## 1. Checagens automatizadas
+
+A v6.4 acrescenta `tests/controllers.test.mjs`, cobrindo Renderer, CameraController, PlayerController, InputManager (fontes concorrentes, gamepad e remapeamento), AudioManager e InteractionSystem.
+
 
 ```bash
 npm run check
@@ -8,15 +11,14 @@ npm test
 npm run build
 ```
 
-- [ ] Todos os módulos JavaScript passam em `node --check`.
-- [ ] Imports relativos de `public/src` resolvem.
-- [ ] Não existem adaptadores ativos em `public/src`.
-- [ ] Não existem callbacks customizados em `window` nem dependências implícitas de `globalThis`.
-- [ ] WorldContext não usa Proxy nem expõe window.
-- [ ] AssetRegistry deduplica loads, trata GLTF opcional e libera recursos.
-- [ ] RobotRigFactory usa AssetRegistry para modelo customizado e fallback embarcado.
-- [ ] NPCManager remove NPCs, colisores, interações e walkers do registry compartilhado.
-- [ ] Os 43 testes automatizados passam.
+- [ ] A checagem compila todos os módulos JavaScript em `public/src/`.
+- [ ] Renderer, PlayerController, CameraController, InputManager, AudioManager e InteractionSystem são importados pelo bootstrap.
+- [ ] `tests/controllers.test.mjs` passa os testes de controller, render, áudio, input e interação.
+- [ ] Os sete adaptadores clássicos ativos estão referenciados no bootstrap.
+- [ ] Os seis builders de distrito ES Modules exportam `build(context)`.
+- [ ] `WorldContext`, `RoadNetwork` e `VehicleRegistry` estão conectados ao bootstrap.
+- [ ] Imports relativos são resolvidos.
+- [ ] Os 22 testes unitários passam (controllers, storage, Event Bus, dados, gameplay, builders nativos/legados, rotas, frota, engine, WorldContext e descarte condicional de DistrictScope).
 
 ## 2. Inicialização local
 
@@ -26,96 +28,70 @@ npm run start
 # Porta alternativa: PORT=3001 npm run start
 ```
 
-- [ ] Tela inicial é exibida e o botão de entrada inicia o jogo.
-- [ ] Console registra a arquitetura modular v6.7.2.
-- [ ] Não há 404 em `src/main.js`, CSS ou módulos importados.
-- [ ] Three.js, GLTFLoader e SkeletonUtils carregam normalmente.
-- [ ] Ausência de `models/player-character.glb` usa o fallback `KB.Character` sem erro não tratado.
-- [ ] O protagonista mantém animações idle, walk, run e interação quando disponíveis.
+- [ ] Tela NEXUS aparece e o botão `ENTRAR NA CIDADE` fica disponível.
+- [ ] Console registra `[NEXUS] Arquitetura modular v6.4.0 carregada.`.
+- [ ] Não há `404` nos arquivos `src/main.js`, módulos de `src/systems/*`, `src/world/*`, `src/engine/*`, `src/entities/*`, `src/core/*` ou `src/styles/main.css`.
+- [ ] Three.js, GLTFLoader e bibliotecas locais carregam normalmente.
+- [ ] O contador de FPS atualiza e há somente um ciclo RAF ativo.
+- [ ] A instância de InputManager permanece em `window.NEXUS_INPUT_MANAGER` após `install()` e recebe polling por frame.
 
-## 3. Core, controllers e ciclo de vida
+## 3. WorldBuilder e distritos
 
-- [ ] Há apenas um `requestAnimationFrame` ativo.
-- [ ] Start, pause, resume e dispose funcionam.
-- [ ] Renderer reage a resize e libera o contexto ao encerrar.
-- [ ] CameraController mantém rotação, limites, obstrução e FOV.
-- [ ] PlayerController mantém movimento, gravidade, salto e colisões.
-- [ ] InputManager aceita teclado, mouse, gamepad e toque.
-- [ ] Remapeamento rejeita teclas duplicadas e não deixa teclas presas.
-- [ ] AudioManager inicializa após interação do usuário e libera timers/contexto.
-- [ ] InteractionSystem atualiza foco, marcadores, prompt e ativações.
-- [ ] Listeners de resize, pagehide, F3, input e pointer são removidos no dispose.
+- [ ] Central City, Expanded World, Districts & Transit, Underworld, Plaza & Crossings e Ambient Landscape são construídos na ordem declarada.
+- [ ] `WorldBuilder.getBuiltStages()` retorna os seis distritos ativos e o adapter Kenney.
+- [ ] Cada builder nativo retorna uma função de descarte.
+- [ ] Reexecutar um builder já construído não duplica geometria.
+- [ ] `dispose(name)` remove objetos, colliders, interações, hooks, rotas e veículos pertencentes ao distrito.
+- [ ] Falha de um builder desfaz os builders concluídos no mesmo estágio.
+- [ ] Descartar um distrito não remove globals ou callbacks que outro sistema substituiu depois.
 
-## 4. Rig e assets
+## 4. RoadNetwork e VehicleRegistry
 
-- [ ] AssetRegistry reutiliza cache entre chamadas repetidas.
-- [ ] Assets remotos usam CORS e base URL absoluta.
-- [ ] Assets opcionais ausentes não interrompem a inicialização.
-- [ ] Jogador e NPCs compartilham o template do rig, mas têm mixers próprios.
-- [ ] Descartar NPC remove materiais específicos sem liberar geometrias compartilhadas prematuramente.
-- [ ] Descartar AssetRegistry libera geometrias, materiais e texturas do cache.
+- [ ] Oito rotas (`cw`, `ccw`, `r2`, `r3`, `ring`, `market`, `industry`, `under`) são registradas.
+- [ ] As tangentes das rotas são unitárias e o último ponto conecta ao primeiro.
+- [ ] `window.NEXUS_MODULES.roadNetwork.getStats()` lista as rotas esperadas.
+- [ ] Central City registra veículos orbitais.
+- [ ] Districts & Transit registra tráfego terrestre e aéreo.
+- [ ] `VehicleRegistry.getAssetRoots()` contém a frota única sem duplicações.
+- [ ] O descarte de um distrito remove somente os veículos registrados por ele.
+- [ ] O loader GLB continua usando os modelos CC0 existentes.
 
-## 5. Mundo e gameplay
+## 5. Gameplay
 
-- [ ] Os sete district builders executam em ordem e podem ser descartados.
-- [ ] Um rollback de estágio remove somente recursos criados naquele estágio.
-- [ ] RoadNetwork mantém rotas e tangentes válidas.
-- [ ] VehicleRegistry evita duplicação e respeita descarte do distrito.
-- [ ] QuestSystem mantém progresso, recompensas e marcadores.
-- [ ] NPCManager cria NPCs uma única vez, move walkers e remove suas instâncias compartilhadas.
-- [ ] TrafficSystem continua atualizando carros de rota, viaturas e veículos aéreos.
-- [ ] Metrô, mercado, lojas, diálogos e transições continuam funcionais.
+- [ ] Missões secundárias iniciam, avançam, concluem e concedem recompensa uma única vez.
+- [ ] NPCs adicionais aparecem uma única vez após o carregamento do rig.
+- [ ] Diálogos e interações para aceitar missões funcionam.
+- [ ] Pedestres seguem rotas, respeitam colisores e param quando o jogo está pausado ou em terminal.
+- [ ] Veículos terrestres percorrem as rotas, respeitam obstáculos e não atravessam pedestres.
+- [ ] Tráfego aéreo continua ativo e viaturas alternam as luzes.
+- [ ] Metrô, entradas e transições entre regiões continuam funcionando.
 
-## 6. Persistência e Novo Jogo
+## 6. Save e Novo Jogo
 
-1. Altere qualidade, sensibilidade, áudio e remapeamento de teclas.
-2. Avance missão, colete item e mova o personagem.
-3. Use Novo Jogo.
-4. Confirme que campanha, inventário, missões e flags reiniciaram.
-5. Confirme que as preferências gerais foram mantidas.
-6. Recarregue e confirme que a campanha não foi restaurada pelo autosave anterior.
+1. Altere qualidade, sensibilidade, áudio, hora/clima e remapeie uma tecla.
+2. Avance uma missão, colete um item e mova o personagem.
+3. Use **Novo Jogo**.
+4. Confirme que posição, missões, inventário e flags da campanha reiniciaram.
+5. Confirme que as configurações gerais foram preservadas.
+6. Recarregue e confirme que a campanha permanece limpa.
+7. Confirme que um save antigo da v5.0.1 ainda é carregado.
 
-## 7. HTTP e assets
+## 7. Servidor e assets
 
 ```bash
 PORT=3001 npm run start
 # em outro terminal:
 curl -I http://localhost:3001/
 curl -I http://localhost:3001/src/main.js
-curl -I http://localhost:3001/src/core/core-runtime.js
-curl -I http://localhost:3001/src/entities/robots/robot-rig-factory.js
-curl -I http://localhost:3001/src/assets/runtime/asset-registry.js
+curl -I http://localhost:3001/src/core/world-context.js
+curl -I http://localhost:3001/src/world/road-network.js
+curl -I http://localhost:3001/src/entities/vehicles/vehicle-registry.js
+curl -I http://localhost:3001/src/world/districts/central-city.js
 curl -I http://localhost:3001/src/world/districts/districts-and-transit.js
 curl -I http://localhost:3001/vendor/three.min.js
 ```
 
-A automação valida sintaxe, contratos, imports e entrega HTTP. Inspeção visual WebGL, colisões e performance devem ser confirmadas no navegador com aceleração gráfica.
+- [ ] Todas as rotas respondem HTTP 200.
+- [ ] Modelos externos carregam com conexão ativa e CORS permitido.
 
-## 8. Componentes extraídos do CoreRuntime (v6.6.0)
-
-- [ ] `LightingManager` cria/remova luzes e cancela timers de tempestade.
-- [ ] `EnvironmentBuilder` cria terreno, grid, chuva, texturas e helpers geométricos.
-- [ ] `EnvironmentBuilder.dispose()` remove objetos, colisores, occluders e texturas próprias.
-- [ ] `InitialEntitiesBuilder` constrói o quarteirão inicial, player placeholder, drone, Kira e elevador.
-- [ ] `InitialEntitiesBuilder.update()` anima núcleo, holograma, drone, tráfego aéreo e elevador.
-- [ ] `NarrativeUI` controla toast, objetivo, terminal, descobertas e mapa sem variáveis globais.
-- [ ] CoreRuntime não instancia mais geometria do cenário nem luzes; delega esses serviços aos componentes.
-- [ ] Interações iniciais aguardam a injeção do `InteractionSystem` antes de criar marcadores.
-- [ ] `npm test` deve aprovar os 32 testes automatizados.
-
-## 9. Hotfix v6.7.2 — minimapa e texturas
-
-- [ ] Abrir minimapa e confirmar que interações ativas são desenhadas sem `ReferenceError`.
-- [ ] Confirmar que todas as texturas em `public/Textures/` carregam sem HTTP 404.
-- [ ] Inspecionar props Kenney (bancos, lixeiras, barreiras e caminhões) e ajustar visualmente os UVs se necessário.
-- [ ] Confirmar que os materiais mantêm textura ao entrar/sair de um distrito streamado.
-- [ ] `npm run check` verifica referências externas dos GLBs contra os arquivos publicados.
-
-
-## 10. Hotfix v6.7.2 — Boot flow
-
-- [ ] Botão de boot permanece oculto/desabilitado durante a preparação da cidade.
-- [ ] Botão aparece e habilita somente após `GameEngine.start()` confirmar o ciclo de renderização.
-- [ ] Um clique inicia a partida, oculta `boot-ov` e revela `hud`.
-- [ ] Recusa inicial do Pointer Lock não pausa a partida.
-- [ ] Falha de `start()` reabilita o botão e apresenta a mensagem de erro.
+A automação local valida sintaxe, contratos unitários e entrega HTTP. A validação visual de WebGL, animações, colisões e performance precisa ser realizada em navegador com aceleração gráfica.

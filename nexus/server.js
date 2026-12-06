@@ -68,4 +68,4 @@ server.on('error', error => {
   process.exitCode = 1;
 });
 
-server.listen(PORT, () => console.log(`[NEXUS v6.7.4] Rodando em http://localhost:${PORT}`));
+server.listen(PORT, () => console.log(`[NEXUS v6.4.0] Rodando em http://localhost:${PORT}`));

@@ -4,28 +4,18 @@ import { beginDistrictScope } from '../district-scope.js';
 export function build(context) {
   if (!context) throw new TypeError('build(context) exige o contexto do NEXUS.');
   const { $: $, C, F, KX, S, THREE, add, addCol, beep, building, camPos, closeTerm, colliders, glow, glowTex, objective, occ, player, scene, signMesh, toast, roadNetwork, vehicleRegistry } = context;
-  const document = context.document;
-  const ImageCtor = context.ImageCtor;
-  if (typeof ImageCtor !== 'function') throw new TypeError('Districts & Transit requer ImageCtor injetado.');
-  const marketStalls = [], marketStalls2 = [], zoneNpcs = [], walkers = [];
-  let industrialState = null, skyState = null;
+  let liveTick = context.liveTick;
   const registeredRouteNames = [];
   const vehicleDisposers = [];
-  const scope = beginDistrictScope(context, 'districts-and-transit');
-  const spawnNPC = (index, animation, x, z, rotation = 0, y = 0) => {
-    const npc = context.robots.createNPC(index, animation, x, z, rotation);
-    npc.root.position.y = y; context.addNPC(npc);
-    scope.registerDispose(() => { context.removeNPC(npc); npc.dispose?.(); });
-    return npc;
-  };
+  const scope = beginDistrictScope(context, 'districts-and-transit', { globalKeys: ['NEXUS_TRAFFIC_RUNTIME', '__carStep', '__centralMarketBots', '__centralMarketBotsReady', '__ind', '__nexusTrafficCars', '__nmv', '__nmv2', '__npcCanMove', '__npcReady2', '__skd', '__syncWorldColliders'] });
   try {
     
      const H=Math.PI/2,CY=0x00E5FF,MG=0xFF00A8,YE=0xFCEE0A,OR=0xFF7A1A,rnd=(a,b)=>a+Math.random()*(b-a),IM={};
-     const T=(k,rx,ry,s=true)=>{const i=IM[k]||(IM[k]=new ImageCtor());if(!i.src)i.src=KX[k];const t=new THREE.Texture(i);t.wrapS=t.wrapT=THREE.RepeatWrapping;if(s)t.encoding=THREE.sRGBEncoding;t.anisotropy=4;t.repeat.set(rx,ry);
+     const T=(k,rx,ry,s=true)=>{const i=IM[k]||(IM[k]=new Image());if(!i.src)i.src=KX[k];const t=new THREE.Texture(i);t.wrapS=t.wrapT=THREE.RepeatWrapping;if(s)t.encoding=THREE.sRGBEncoding;t.anisotropy=4;t.repeat.set(rx,ry);
       if(i.complete&&i.naturalWidth)t.needsUpdate=true;else i.addEventListener('load',()=>t.needsUpdate=true);return t;};
      const bas=c=>new THREE.MeshBasicMaterial({color:c}),std=(c,r=.7,m=.3)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
      const box=(w,h,d,x,y,z,m,o)=>{const k=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);k.position.set(x,y,z);scene.add(k);if(o)occ.push(k);return k;};
-     const save=()=>context.save?.();
+     const save=()=>window.__save&&window.__save();
      let rc=0;const road=(cx,cz,w,d,tex)=>{const m=new THREE.MeshStandardMaterial({map:T(tex||'asp',w/4,d/4),color:tex?0x9a8f86:0xa0a8bc,roughness:.55,metalness:.25});if(!tex){m.roughnessMap=T('aspr',w/4,d/4,false);m.userData.wet=true;}
       const p=new THREE.Mesh(new THREE.PlaneGeometry(w,d),m);p.rotation.x=-H;p.position.set(cx,.025+(rc+=.0004),cz);scene.add(p);};
      const strip=(x,z,w,l,c)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,l),bas(c));m.rotation.x=-H;m.position.set(x,.05,z);scene.add(m);return m;};
@@ -52,7 +42,7 @@ export function build(context) {
      const wcol=(x,z,ry,lx,lz,w,d,h,y=0)=>{const q=wp(x,z,ry,lx,lz),sw=Math.abs(Math.sin(ry))>.5,c=addCol(q[0],q[1],sw?d:w,sw?w:d,h+y);if(y)c.y0=y;return c;};
      const plats=[],anim=[],fl=[],metroDoors=[];let bar,opt,flr;
      // NPCs respeitam o mesmo volume de colisão do mundo: nunca atravessam paredes, bancas ou máquinas.
-     // O teste de navegação é um serviço do WorldContext; não existe callback global.
+     window.__npcCanMove=(x,z,r=.38,y=0)=>!colliders.some(ob=>!ob.off&&(ob.h||0)>.65&&(ob.y0||0)<=y+1.2&&x>ob.x0-r&&x<ob.x1+r&&z>ob.z0-r&&z<ob.z1+r);
      // ================= TRÁFEGO EM ROTAS =================
      const arc=(r,a0,a1,st)=>{const o=[],d=a1<a0?-1:1;for(let a=a0;d>0?a<=a1:a>=a1;a+=d*st)o.push([r*Math.cos(a*Math.PI/180),r*Math.sin(a*Math.PI/180)]);return o;};
      const ringA=arc(12.6,66,-162,12),S66=[[1.5,66],[1.5,24],[3,16.5]];
@@ -78,38 +68,26 @@ export function build(context) {
       ['industry',.08,5.2],['industry',.34,5.4],['industry',.62,5.1],['industry',.86,4.8],
       ['under',.02,5.6],['under',.28,5.8],['under',.55,5.6],['under',.8,5.4],
       ['cw',.75,5.8,'police'],['market',.43,5.4,'police'],['industry',.48,5.4,'police'],['under',.48,5.7,'police']];
-     CS.forEach(([routeName,fraction,speed,role],index)=>{
-      const record=vehicleRegistry.acquireRecord('road',()=>({g:new THREE.Group()}),(item,phase={})=>{
-       while(item.g.children.length)item.g.remove(item.g.children[0]);
-       item.g.visible=false;item.g.position.set(0,0,0);item.g.rotation.set?.(0,0,0);
-       item.g.userData.assetReady=false;item.g.userData.nexusAsset=null;item.g.userData.policeLights=null;
-      });
-      const g=record.g;g.visible=false;scene.add(g);
-      Object.assign(record,{R:RT[routeName],routeName,s:fraction*RT[routeName].N,v:speed*.6,vm:speed+rnd(-.45,.45),a:0,x:0,z:0,stuck:0,isPolice:role==='police',fleetIndex:index});
-      cars.push(record);
-     });
+     window.__carStep=cs=>{cs.forEach(c=>c.g.visible=false);};
+     if(window.__carStyle)CS.forEach(([k,f,v,role],i)=>{const g=new THREE.Group();scene.add(g);const c={g,R:RT[k],routeName:k,s:f*RT[k].N,v:v*.6,vm:v+rnd(-.45,.45),a:0,x:0,z:0,stuck:0,isPolice:role==='police',fleetIndex:i};window.__carStyle(c,i);if(c.isPolice){const bar=new THREE.Group();bar.position.y=.88;const base=new THREE.Mesh(new THREE.BoxGeometry(.82,.07,.25),new THREE.MeshStandardMaterial({color:0x101827,metalness:.8,roughness:.3}));bar.add(base);const red=new THREE.Mesh(new THREE.BoxGeometry(.34,.13,.22),new THREE.MeshBasicMaterial({color:0xff174f}));red.position.x=-.22;bar.add(red);const blue=new THREE.Mesh(new THREE.BoxGeometry(.34,.13,.22),new THREE.MeshBasicMaterial({color:0x00aaff}));blue.position.x=.22;bar.add(blue);g.add(bar);g.userData.policeLights={red,blue};}cars.push(c);});
+     window.__nexusTrafficCars=cars;
+     // O update de tráfego foi movido para systems/traffic/traffic-system.js.
      // ================= CARROS VOADORES =================
      const fg=[new THREE.BoxGeometry(3.4,.5,1.4),new THREE.BoxGeometry(.1,.14,.4),new THREE.PlaneGeometry(12,.7)],fm=[std(0x151b2c,.3,.8),bas(0xffffff),bas(0xff2040)];
      const FL=[['x',-68,28,1,15],['x',68,31,-1,14],['z',68,34,1,16],['z',-68,26,-1,13],['x',-20,100,1,24],['x',20,110,-1,22],['z',-20,105,1,26],['z',20,95,-1,23],['x',-96,92,1,20],['z',96,98,-1,19],['x',96,125,-1,28],['z',-96,120,1,27]],fly=[];
-     FL.forEach(([ax,fx,y,dr,sp],i)=>{
-      const record=vehicleRegistry.acquireRecord('aerial',()=>({g:new THREE.Group()}),(item)=>{
-       while(item.g.children.length)item.g.remove(item.g.children[0]);
-       item.g.visible=false;item.g.position.set(0,0,0);item.g.rotation.set?.(0,0,0);
-       item.g.userData.assetReady=false;item.g.userData.nexusAsset=null;item.g.userData.policeLights=null;
-      });
-      const g=record.g;g.add(new THREE.Mesh(fg[0],fm[0]));[-.45,.45].forEach(z=>{const l=new THREE.Mesh(fg[1],fm[1]);l.position.set(1.75,0,z);g.add(l);});
+     FL.forEach(([ax,fx,y,dr,sp],i)=>{const g=new THREE.Group();g.add(new THREE.Mesh(fg[0],fm[0]));[-.45,.45].forEach(z=>{const l=new THREE.Mesh(fg[1],fm[1]);l.position.set(1.75,0,z);g.add(l);});
       const tl=new THREE.Mesh(fg[1],fm[2]);tl.scale.set(1,1,4);tl.position.set(-1.75,0,0);g.add(tl);
       const ac=[CY,MG,YE][i%3],tr=new THREE.Mesh(fg[2],new THREE.MeshBasicMaterial({color:ac,transparent:true,opacity:.55,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));tr.position.x=-7.5;g.add(tr);
       const u=new THREE.Mesh(new THREE.PlaneGeometry(3.4,2),new THREE.MeshBasicMaterial({map:glowTex,color:ac,transparent:true,opacity:.7,blending:THREE.AdditiveBlending,depthWrite:false}));u.rotation.x=-H;u.position.y=-.35;g.add(u);
-      scene.add(g);Object.assign(record,{ax,fx,y,dr,sp,u:rnd(-170,170),i,fleetIndex:i});fly.push(record);});
+      scene.add(g);fly.push({g,ax,fx,y,dr,sp,u:rnd(-170,170),i});});
      // O tráfego aéreo também é atualizado pelo TrafficSystem.
-     context.trafficRuntime.cars=cars;
-     context.trafficRuntime.fly=fly;
-     context.trafficRuntime.routes=RT;
-     context.trafficRuntime.player=player;
-     context.trafficRuntime.colliders=colliders;
-     context.trafficRuntime.npcInstances=context.npcInstances;
-     context.trafficRuntime.beep=(...args)=>beep(...args);
+     window.NEXUS_TRAFFIC_RUNTIME={
+      cars,routes:RT,fly,
+      get player(){return player;},
+      get colliders(){return colliders;},
+      get npcInstances(){return window.__nexusNpcInstances||[];},
+      beep:(...args)=>beep(...args)
+     };
      vehicleDisposers.push(vehicleRegistry.registerMany('road',cars));
      vehicleDisposers.push(vehicleRegistry.registerMany('aerial',fly));
      // ================= HELPERS: barraca, menu, metrô =================
@@ -162,9 +140,9 @@ export function build(context) {
        ['Boutique Aya','Idle_Neutral',[['Jaqueta neon amarela',32,'tint:'+YE],['Jaqueta neon laranja',32,'tint:'+OR]],['Brilhe mais que os anúncios.']],['Drones do Kuro','Idle_Neutral',[['Drone de estimação',60,'i'],['Peça de drone',9,'i']],['Este aqui late. Quer dizer, zumbe.']],
        ['Livraria Dados','Idle_Neutral',[['Diário de rota',8,'i'],['Mapa do Mercado',10,'i']],['Livros de verdade. Quase ninguém lembra do cheiro.']],['Saquê Quântico','Idle_Neutral',[['Dose de coragem',10,'i'],['Néon-cola',3,'i']],['Só serve para quem lembra o caminho de volta.']]];
       const cols=[0x6a7a8a,0x7a5a4a,0x4a6a7a,0x8a6a3a],ac=[C.mg,C.cy,C.ye];
-      [-38.5,-27.5,-16.5,-5.5,5.5,16.5,27.5,38.5].forEach((z,i)=>{const stallData=stall(-105.5,z,H,cols[i%4],NM[i][0].toUpperCase().slice(0,14),ac[i%3]);marketStalls.push({s:stallData,d:NM[i]});});
+      window.__nmv=[];[-38.5,-27.5,-16.5,-5.5,5.5,16.5,27.5,38.5].forEach((z,i)=>{const s=stall(-105.5,z,H,cols[i%4],NM[i][0].toUpperCase().slice(0,14),ac[i%3]);window.__nmv.push({s,d:NM[i]});});
       const NM2=[['Ramen 24H','Idle_Neutral',[['Ramen picante',8,'ramen'],['Caldo sintético',5,'i']],['O caldo está quente. As câmeras, nem tanto.']],['Câmbio Zero','Idle_Neutral',[['Créditos digitais',12,'i']],['Troco dados por créditos. Sem perguntas.']],['Eletrônicos K-9','Wave',[['Chip neural',26,'i'],['Bateria compacta',11,'i']],['Tudo testado. Quase tudo.']],['Tatuagem Holo','Idle_Neutral',[['Tatuagem luminosa',22,'tint:'+MG]],['A tinta aparece melhor depois da meia-noite.']],['Noodles da Yumi','Idle_Neutral',[['Noodles de algas',7,'i'],['Néon-cola',3,'i']],['Receita da minha avó. Servida por uma impressora.']],['Holo-Foto','Wave',[['Retrato holográfico',15,'i']],['Uma lembrança que não ocupa espaço.']]];
-      [-38.5,-27.5,-16.5,-5.5,27.5,38.5].forEach((z,i)=>{const name=['RAMEN 24H','CÂMBIO','ELETRÔNICOS','TATUAGEM','NOODLES','HOLO-FOTO'][i],stallData=stall(-90.5,z,-H,cols[(i+1)%4],name,ac[(i+1)%3]);marketStalls2.push({s:stallData,d:NM2[i]});});
+      window.__nmv2=[];[-38.5,-27.5,-16.5,-5.5,27.5,38.5].forEach((z,i)=>{const name=['RAMEN 24H','CÂMBIO','ELETRÔNICOS','TATUAGEM','NOODLES','HOLO-FOTO'][i],s=stall(-90.5,z,-H,cols[(i+1)%4],name,ac[(i+1)%3]);window.__nmv2.push({s,d:NM2[i]});});
       metro(-98,50,0);}
      // ================= ZONA INDUSTRIAL (leste) =================
      {road(98,0,8,112);road(83,12.5,22,5);road(69.5,12.5,5,5);
@@ -197,9 +175,9 @@ export function build(context) {
       // portal, válvulas, metrô
       [-3,3].forEach(a=>{box(.7,7,.7,80,3.5,12.5+a,std(0x1b2236,.5,.6),1);addCol(80,12.5+a,.7,.7,7);});box(.8,1,8,80,7.5,12.5,bas(OR),1);const gs=signMesh('ZONA INDUSTRIAL',C.ye,7.6,1.6,79.5,9,12.5,-H);gs.material.transparent=true;fl.push(gs);
       F.valves=F.valves||0;const vd={};[[80.5,-46],[80.5,-34],[80.5,-22]].forEach(([x,z],i)=>{const v=new THREE.Mesh(new THREE.TorusGeometry(.6,.12,6,12),bas(0xff2040));v.position.set(x,1.6,z);v.rotation.y=H;scene.add(v);vd[i]=0;
-       add(x,z,2.4,'Girar válvula',()=>{if(vd[i])return;vd[i]=1;v.material.color.setHex(0x00ff88);F.valves++;beep(300+i*150,.2,'sawtooth',.1);if(F.valves>=3){F.ind=true;S.cr+=30;toast('Pressão restabelecida! +30 créditos.');if(context.questSystem){if(context.questSystem.getState('industry').status!=='active')context.questSystem.start('industry');context.questSystem.complete('industry');}objective();save();}else toast('Válvula '+F.valves+'/3 aberta.');},0,()=>!vd[i],1.9);});
+       add(x,z,2.4,'Girar válvula',()=>{if(vd[i])return;vd[i]=1;v.material.color.setHex(0x00ff88);F.valves++;beep(300+i*150,.2,'sawtooth',.1);if(F.valves>=3){F.ind=true;S.cr+=30;toast('Pressão restabelecida! +30 créditos.');if(window.__nexusQuestComplete)window.__nexusQuestComplete('industry',40);objective();save();}else toast('Válvula '+F.valves+'/3 aberta.');},0,()=>!vd[i],1.9);});
       metro(98,50,0);
-      industrialState={trol,hook,cab,arms,fk,vp,vg,src,NV,sp};}
+      window.__ind={trol,hook,cab,arms,fk,vp,vg,src,NV,sp};}
      // ================= SKY DISTRICT (norte) =================
      {road(0,-84,8,36);road(0,-98,60,36,'gra');lamps([[-10,-82],[12,-82],[-24,-96],[26,-96]],[CY,MG]);
       const dk=std(0x131a2b,.4,.7),D=[[0,-98,36,22],[-30,-98,16,16],[30,-98,16,16],[0,-113,20,8]],Y=40;
@@ -223,48 +201,37 @@ export function build(context) {
       bar=stall(-8,-104,Math.PI,0x2a3a5a,'BAR AURORA',C.mg,Y);opt=stall(8,-104,Math.PI,0x3a2a5a,'ÓPTICA ZENITH',C.cy,Y);flr=stall(0,-93.5,0,0x2a5a3a,'FLORES DIGITAIS',C.ye,Y);
       const tel=new THREE.Mesh(new THREE.CylinderGeometry(.1,.1,1.4,6),bas(CY));tel.position.set(0,Y+.7,-114);scene.add(tel);
       add(0,-114,2.6,'Usar telescópio',()=>{toast('Do alto: a Árvore de Dados pulsa ao sul, o Submundo é só um brilho laranja sob o chão.');F.sky2=true;beep(700,.2);},0,()=>player.position.y>30,Y+1.8);
-      metro(12,-80,Math.PI);skyState={crowns,cabin};}
+      metro(12,-80,Math.PI);window.__skd={crowns,cabin};}
      // ================= NPCs dos novos distritos =================
+     const vend=[],walkers=[];let zoneNpcs=[];
      const SK=[['Bar Aurora','Idle_Neutral',[['Coquetel aurora',14,'i'],['Néon-cola',3,'i']],['A melhor vista pelo pior preço.']],['Óptica Zenith','Idle_Neutral',[['Óculos holo',28,'i'],['Jaqueta neon ciano',32,'tint:'+CY]],['Para ver o que a cidade esconde.']],['Flores Digitais','Wave',[['Semente de dados',20,'i']],['Plante e a árvore cresce em você.']]];
-     const place=(n,anim,x,z,ry,y=0)=>spawnNPC(n,anim,x,z,ry,y);
-     const addVendor=({s,d},i)=>{
-      const v={n:d[0],g:d[2],l:d[3]},npc=place(i,d[1],s.vp[0],s.vp[1],s.ry);
-      addCol(s.vp[0],s.vp[1],.7,.7,2);zoneNpcs.push(npc);
-      add(s.ip[0],s.ip[1],2.4,'Comerciar com '+d[0],()=>context.openShop?.(v),0,()=>true,2.6);
-     };
-     marketStalls.forEach((item,i)=>addVendor(item,i+1));
-     marketStalls2.forEach((item,i)=>addVendor(item,i+9));
-     const talk=(n,an,x,z,ry,name,lines,y=0)=>{
-      const npc=place(n,an,x,z,ry,y);zoneNpcs.push(npc);addCol(x,z,.7,.7,2);
-      const vendor={n:name,l:lines,g:0};
-      add(x,z+(Math.cos(ry)>0?2.2:-2.2),2.4,'Conversar com '+name,()=>context.openShop?.(vendor),0,()=>Math.abs(player.position.y-y)<8,y+2.6);
-     };
-     talk(3,'Idle_Neutral',-108.4,-30,Math.PI,'Mãe Luz',['Aqui todo mundo perde algo. Eu vendo o que acharam.']);
-     talk(5,'Wave',-88.1,20,Math.PI,'Kenji',['Ouvi dizer que o mercado nunca fecha.','Cuidado com o Doc Vex, lá embaixo.']);
-     talk(2,'Idle_Neutral',-108.4,35,0,'Rina',['Sigo o cheiro do ramen todas as noites.']);
-     talk(6,'Idle_Neutral',-88.1,-12,Math.PI,'Velho Sato',['Já fui engenheiro da Corporação. Hoje vendo sorte.']);
-     talk(4,'Idle_Neutral',90,16,Math.PI,'Mestre Turno',['Três válvulas, três tanques. Faça rápido, a pressão sobe.']);
-     talk(1,'Idle_Neutral',103.2,-18,H,'Operária Zia',['A fumaça vira nuvem. A nuvem vira chuva ácida.']);
-     talk(7,'Wave',91.8,44,0,'Gus Ferro-Velho',['Compro tudo que brilha. Menos o que me olha de volta.']);
-     talk(3,'Idle_Neutral',0,-115,0,'Guia Sky',['Aqui em cima o ar é limpo. Só não olhe para baixo.'],40);
-     SK.forEach((definition,index)=>{
-      const stallData=[bar,opt,flr][index],vendor={n:definition[0],g:definition[2],l:definition[3]};
-      const npc=place(index+2,definition[1],stallData.vp[0],stallData.vp[1],stallData.ry,40);
-      addCol(stallData.vp[0],stallData.vp[1],.7,.7,2).y0=40;zoneNpcs.push(npc);
-      add(stallData.ip[0],stallData.ip[1],2.4,'Comerciar com '+definition[0],()=>context.openShop?.(vendor),0,()=>player.position.y>30,42.6);
-     });
-     // Três vendedores das bancas de lona, usando o mesmo rig low-poly do jogador.
-     (context.gameplay?.vendors||[]).forEach((vendor,index)=>{
-      const npc=place(10+index,'Idle_Neutral',vendor.x,vendor.z,vendor.ry||0);
-      zoneNpcs.push(npc);addCol(vendor.x,vendor.z,.62,.62,1.95);
-     });
-     const addWalker=(points,speed,index,y=0)=>{
-      const npc=place(index,'Walk',points[0][0],points[0][1],0,y);
-      walkers.push({...npc,pts:points,k:1,v:speed,y});
-     };
-     [[[-108.4,-44],[-108.4,44]],[[-88.1,44],[-88.1,-44]],[[-108.4,-40],[-108.4,40],[-107.8,40],[-107.8,-40]],[[-88.1,-38],[-88.1,38],[-87.7,38],[-87.7,-38]]].forEach((points,i)=>addWalker(points,.85+i*.12,i+2));
-     [[[103.2,-50],[103.2,50]],[[91.8,-12],[91.8,50]],[[103.2,45],[91.8,45],[91.8,34]]].forEach((points,i)=>addWalker(points,.9+i*.12,i+1));
-     [[[-14,-92],[14,-92],[14,-104],[-14,-104]],[[-30,-95],[-30,-101]],[[30,-101],[30,-95]]].forEach((points,i)=>addWalker(points,.9+i*.1,i+4,40));
+     window.__npcReady2=mkN=>{
+      const place=(n,anim,x,z,ry,y=0)=>{const o=mkN(n,anim,x,z,ry);o.root.position.y=y;return o;};
+      const addVendor=({s,d},i)=>{const v={n:d[0],g:d[2],l:d[3]},o=place(i,d[1],s.vp[0],s.vp[1],s.ry);addCol(s.vp[0],s.vp[1],.7,.7,2);zoneNpcs.push(o);add(s.ip[0],s.ip[1],2.4,'Comerciar com '+d[0],()=>window.__openShop(v),0,()=>true,2.6);};
+      window.__nmv.forEach((item,i)=>addVendor(item,i+1));
+      (window.__nmv2||[]).forEach((item,i)=>addVendor(item,i+9));
+      const talk=(n,an,x,z,ry,nm,l,y=0)=>{const o=place(n,an,x,z,ry,y);zoneNpcs.push(o);addCol(x,z,.7,.7,2);const v={n:nm,l,g:0};add(x,z+(Math.cos(ry)>0?2.2:-2.2),2.4,'Conversar com '+nm,()=>window.__openShop(v),0,()=>Math.abs(player.position.y-y)<8,y+2.6);};
+      talk(3,'Idle_Neutral',-108.4,-30,Math.PI,'Mãe Luz',['Aqui todo mundo perde algo. Eu vendo o que acharam.']);talk(5,'Wave',-88.1,20,Math.PI,'Kenji',['Ouvi dizer que o mercado nunca fecha.','Cuidado com o Doc Vex, lá embaixo.']);
+      talk(2,'Idle_Neutral',-108.4,35,0,'Rina',['Sigo o cheiro do ramen todas as noites.']);talk(6,'Idle_Neutral',-88.1,-12,Math.PI,'Velho Sato',['Já fui engenheiro da Corporação. Hoje vendo sorte.']);
+      talk(4,'Idle_Neutral',90,16,Math.PI,'Mestre Turno',['Três válvulas, três tanques. Faça rápido, a pressão sobe.']);talk(1,'Idle_Neutral',103.2,-18,H,'Operária Zia',['A fumaça vira nuvem. A nuvem vira chuva ácida.']);talk(7,'Wave',91.8,44,0,'Gus Ferro-Velho',['Compro tudo que brilha. Menos o que me olha de volta.']);
+      talk(3,'Idle_Neutral',0,-118+3,0,'Guia Sky',['Aqui em cima o ar é limpo. Só não olhe para baixo.'],40);
+      SK.forEach((d,i)=>{const s=[bar,opt,flr][i],v={n:d[0],g:d[2],l:d[3]};const o=place(i+2,d[1],s.vp[0],s.vp[1],s.ry,40);addCol(s.vp[0],s.vp[1],.7,.7,2).y0=40;zoneNpcs.push(o);
+       add(s.ip[0],s.ip[1],2.4,'Comerciar com '+d[0],()=>window.__openShop(v),0,()=>player.position.y>30,42.6);});
+      // Três vendedores das barracas de lona do Neon Market: robôs do mesmo rig low-poly do protagonista.
+      if(!window.__centralMarketBotsReady){
+       window.__centralMarketBotsReady=true;window.__centralMarketBots=[];
+       (window.__neonCanopyVendors||[]).forEach((v,i)=>{
+        const bot=mkN(10+i,'Idle_Neutral',v.x,v.z,v.ry||0);
+        zoneNpcs.push(bot);window.__centralMarketBots.push(bot);
+        addCol(v.x,v.z,.62,.62,1.95);
+       });
+      }
+      const W=(pts,v,n,y=0)=>{const o=place(n,'Walk',pts[0][0],pts[0][1],0,y);walkers.push({...o,pts,k:1,v,y});};
+      // Caminhos laterais do Neon Market: pedestres circulam fora dos 10 m de pista.
+      [[[-108.4,-44],[-108.4,44]],[[-88.1,44],[-88.1,-44]],[[-108.4,-40],[-108.4,40],[-107.8,40],[-107.8,-40]],[[-88.1,-38],[-88.1,38],[-87.7,38],[-87.7,-38]]].forEach((p,i)=>W(p,.85+i*.12,i+2));
+      // Calçadas industriais, longe do corredor de veículos e dos tanques.
+      [[[103.2,-50],[103.2,50]],[[91.8,-12],[91.8,50]],[[103.2,45],[91.8,45],[91.8,34]]].forEach((p,i)=>W(p,.9+i*.12,i+1));
+      [[[-14,-92],[14,-92],[14,-104],[-14,-104]],[[-30,-95],[-30,-101]],[[30,-101],[30,-95]]].forEach((p,i)=>W(p,.9+i*.1,i+4,40));};
      // ================= tick =================
      const syncWorldColliders=()=>{
       const near=(a,b)=>Math.abs(a-b)<.3;
@@ -281,22 +248,24 @@ export function build(context) {
        if(!duplicate)colliders.push({x0:b.min.x,x1:b.max.x,z0:b.min.z,z1:b.max.z,h:b.max.y,y0:b.min.y,off:false});
       }
      };
-     syncWorldColliders();
-     scope.registerUpdate((Tm,dt)=>{const p=player.position;
+     window.__syncWorldColliders=syncWorldColliders;syncWorldColliders();
+     const old=liveTick;liveTick=(Tm,dt)=>{if(old)old(Tm,dt);const p=player.position;
+      window.NEXUS_TRAFFIC_SYSTEM?.update(Tm,dt);
       for(const q of plats){if(p.x>q[0]&&p.x<q[1]&&p.z>q[2]&&p.z<q[3]&&context.vy<=0&&p.y<q[4]+.05&&p.y>q[4]-.6){p.y=q[4];context.vy=0;context.grounded=true;break;}}
       if(p.x<-78&&p.x>-118)F.nm=true;if(p.x>78&&p.x<118)F.indv=true;if(p.z<-78&&Math.abs(p.x)<60)F.sky2=F.sky2||p.y>30;
       fl.forEach(m=>{m.material.opacity=Math.random()<.04?.35:1;});
       const near=(x,z,r)=>(p.x-x)*(p.x-x)+(p.z-z)*(p.z-z)<r*r;
       if(near(-98,0,75)||near(98,0,80)||near(0,-100,70)){zoneNpcs.forEach(n=>{const r=n.root.position;if(near(r.x,r.z,60)){n.mx.update(dt);const dx=p.x-r.x,dz=p.z-r.z;if(dx*dx+dz*dz<49&&Math.abs(p.y-r.y)<8){const d=Math.atan2(dx,dz)-n.root.rotation.y;n.root.rotation.y+=Math.atan2(Math.sin(d),Math.cos(d))*Math.min(1,dt*3);}}});
-       walkers.forEach(w=>{const r=w.root.position;if(!near(r.x,r.z,60))return;w.mx.update(dt);const t=w.pts[w.k],dx=t[0]-r.x,dz=t[1]-r.z,L=Math.hypot(dx,dz);if(L<.35){w.k=(w.k+1)%w.pts.length;return;}const step=Math.min(L,w.v*dt),nx=r.x+dx/L*step,nz=r.z+dz/L*step;if(!context.canNPCMove(nx,nz,.36,w.y||0)){w.k=(w.k+1)%w.pts.length;return;}r.x=nx;r.z=nz;const d=Math.atan2(dx,dz)-w.root.rotation.y;w.root.rotation.y+=Math.atan2(Math.sin(d),Math.cos(d))*Math.min(1,dt*6);});}
+       walkers.forEach(w=>{const r=w.root.position;if(!near(r.x,r.z,60))return;w.mx.update(dt);const t=w.pts[w.k],dx=t[0]-r.x,dz=t[1]-r.z,L=Math.hypot(dx,dz);if(L<.35){w.k=(w.k+1)%w.pts.length;return;}const step=Math.min(L,w.v*dt),nx=r.x+dx/L*step,nz=r.z+dz/L*step;if(window.__npcCanMove&& !window.__npcCanMove(nx,nz,.36,w.y||0)){w.k=(w.k+1)%w.pts.length;return;}r.x=nx;r.z=nz;const d=Math.atan2(dx,dz)-w.root.rotation.y;w.root.rotation.y+=Math.atan2(Math.sin(d),Math.cos(d))*Math.min(1,dt*6);});}
       updateMetroDoors(dt,p);
-      const I=industrialState;if(I&&p.x>40){const t=Math.sin(Tm*.4);I.trol.position.x=98+t*4.5;I.hook.position.x=98+t*4.5;I.cab.position.x=98+t*4.5;I.hook.position.y=9+Math.sin(Tm*.8)*1.5;I.cab.scale.y=1+Math.sin(Tm*.8)*.3;
+      const I=window.__ind;if(I&&p.x>40){const t=Math.sin(Tm*.4);I.trol.position.x=98+t*4.5;I.hook.position.x=98+t*4.5;I.cab.position.x=98+t*4.5;I.hook.position.y=9+Math.sin(Tm*.8)*1.5;I.cab.scale.y=1+Math.sin(Tm*.8)*.3;
        I.arms.forEach((a,i)=>{a.a1.rotation.y=Math.sin(Tm*.8+i)*1.2;a.a2.rotation.x=Math.sin(Tm*1.3+i)*.6;});I.fk.forEach(f=>{f.g.position.z=f.z0+Math.sin(Tm*.3+f.i)*10;f.g.rotation.y=Math.cos(Tm*.3+f.i)>0?0:Math.PI;});
        const a=I.vp;for(let i=0;i<I.NV;i++){let y=a[i*3+1]+dt*(2+(i%5)*.4);if(y>16){y=0;const s=I.src[i%3];a[i*3]=s[0]+rnd(-.8,.8);a[i*3+2]=s[1]+rnd(-.8,.8);}a[i*3+1]=y+0;if(a[i*3]===0&&a[i*3+2]===0){const s=I.src[i%3];a[i*3]=s[0];a[i*3+2]=s[1];}a[i*3+1]=y;}
        I.sp.position.y=34;I.vg.attributes.position.needsUpdate=true;}
-      const S2=skyState;if(S2){S2.cabin.position.y=21+Math.sin(Tm*.5)*19.5;S2.crowns.forEach((c,i)=>c.rotation.y=Tm*.4+i);}});
-
-    scope.capture();
+      const S2=window.__skd;if(S2){S2.cabin.position.y=21+Math.sin(Tm*.5)*19.5;S2.crowns.forEach((c,i)=>c.rotation.y=Tm*.4+i);}};
+    
+  context.liveTick = liveTick;
+    scope.captureGlobals();
     context.events?.emit('district:built', { name: 'districts-and-transit' });
     return () => { vehicleDisposers.splice(0).forEach(dispose => dispose()); roadNetwork.removeMany(registeredRouteNames); return scope.dispose(); };
   } catch (error) {

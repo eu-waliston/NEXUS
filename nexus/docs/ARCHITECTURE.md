@@ -1,130 +1,113 @@
-# Arquitetura NEXUS v6.7.0 — Resource & Lifecycle
+# NEXUS v6.4.0 — Arquitetura modular do mundo
 
 ## Objetivo
 
-A v6.7 padroniza ownership e ciclo de vida de objetos 3D, reduz alocações repetidas com pools, carrega detalhes de distritos sob demanda e descarrega NPCs/regiões distantes. A prioridade é impedir vazamentos, evitar descarte prematuro de recursos compartilhados e limitar o custo de construção/destruição durante a movimentação.
+A v6.3 concluiu a migração dos seis builders de distrito para ES Modules. A v6.4 migra a camada de engine e interação: PlayerController, CameraController, Renderer, InputManager, AudioManager e InteractionSystem. Também formaliza o contexto de construção, separa a malha de rotas da simulação de tráfego e cria um registro com ciclo de vida para a frota.
 
-## 1. ResourceManager
+## Fluxo de inicialização
 
-`systems/lifecycle/resource-manager.js` mantém um registro por objeto de recurso e um conjunto de leases. Cada lease identifica um proprietário e retém referências a geometrias, materiais, texturas, render targets e skeleton resources.
+1. `public/index.html` carrega Three.js, extensões locais, CSS e `src/main.js`.
+2. `main.js` registra dados, configuração, persistência, Event Bus, `RoadNetwork` e `VehicleRegistry`; cria Renderer e AudioManager antes do core.
+3. Os adaptadores de core/story inicializam a cena, o rig do jogador, a câmera, o estado e as interações legadas.
+4. `PlayerController`, `CameraController`, `InputManager` e `InteractionSystem` são ligados às referências existentes e publicados no runtime modular.
+5. `createWorldContext()` cria a fronteira explícita entre builders ES e o runtime legado.
+6. `WorldBuilder` carrega o adapter de props e executa Central City; depois gameplay, distritos nativos e assets de entidades.
+7. Builders registram rotas e veículos nos respectivos registries; cada distrito guarda suas funções de descarte.
+8. `QuestSystem`, `NPCManager`, `TrafficSystem` e `GameEngine` são instanciados; a engine inicia um único RAF, que atualiza input, movimento, interações, câmera, cena e renderizador.
 
-### Contrato
+## Módulos migrados
 
-- `retainResource(resource, owner)` retém um recurso e retorna uma função de release.
-- `retainObjectTree(root, owner)` percorre uma hierarquia Three.js e retém todos os recursos detectados.
-- `releaseOwner(owner)` libera leases associados a um proprietário.
-- `getStats()` informa recursos rastreados, leases, proprietários, tipos, bytes estimados e total de descarte.
-- `dispose()` libera todos os leases remanescentes.
+| Módulo | Responsabilidade | Contrato |
+|---|---|---|
+| `core/world-context.js` | Injeção de core, story, serviços, cena e assets | `createWorldContext(options)` |
+| `world/world-builder.js` | Registro e construção transacional de distritos | `register`, `registerModule`, `buildStage(entries, context)`, `build`, `dispose`, `disposeAll` |
+| `world/road-network.js` | Rotas fechadas, suavização e dados de tangente | `createClosedRoute`, `registerRoute`, `removeRoute`, `removeMany`, `getStats` |
+| `entities/vehicles/vehicle-registry.js` | Catálogo/deduplicação de veículos e raízes de assets | `register`, `registerMany`, `unregisterMany`, `getAssetRoots`, `getStats` |
+| `world/districts/*.js` | Geometria e composição de cada região | `build(context) -> disposer` |
+| `systems/quests/quest-system.js` | Estado, progresso, recompensas e marcadores | `initialize`, `start`, `collect`, `complete`, `reset`, `dispose` |
+| `systems/npc/npc-manager.js` | NPCs adicionais e rotas de pedestres | `install`, `spawn`, `update`, `dispose` |
+| `systems/traffic/traffic-system.js` | Simulação terrestre/aérea | `update(time, dt)`, `getStats` |
+| `engine/game-engine.js` | Controle do RAF e lifecycle de engine | `start`, `stop`, `dispose` |
 
-O recurso só recebe `dispose()` quando a contagem de referências chega a zero. Isso protege recursos compartilhados entre clones/entidades. As estimativas de memória são aproximações: atributos/index de geometrias usam `byteLength`; texturas usam largura × altura × 4 quando a imagem expõe dimensões. O driver pode alocar mais memória do que essa estimativa.
+## Builders de distrito
 
-## 2. ObjectPool e entidades
+Cada módulo nativo exporta `build(context)` e devolve uma função de descarte. `beginDistrictScope()` registra os objetos de cena, colliders, occluders, interações, hooks e globals explicitamente pertencentes ao builder. `captureGlobals()` fecha a janela de propriedade após a construção. O descarte remove os recursos do distrito e restaura somente callbacks/globals que ainda pertencem a ele, evitando sobrescrever um consumidor instalado posteriormente. Esse contrato possui teste dedicado.
 
-`systems/lifecycle/object-pool.js` é um pool genérico indexado por chave. Ele aceita `create`, `reset` e `destroy`, limita o número ocioso por chave e expõe métricas de criação, reuso, release e descarte.
+Distritos ativos:
 
-### Robôs
+- `central-city.js`
+- `expanded-world.js`
+- `districts-and-transit.js`
+- `underworld.js`
+- `plaza-and-crossings.js`
+- `ambient-landscape.js`
 
-`entities/robots/robot-rig-factory.js` mantém NPCs por variante (paleta/acessório). O bootstrap define `maxPooledNPCsPerVariant: 2`. NPC liberado para o pool fica invisível, sai da cena e para suas animações; seus leases permanecem retidos enquanto a instância estiver ociosa. Ao exceder o limite ou encerrar o factory, a instância e seus leases são destruídos.
+O snapshot dos scripts antigos foi movido para `docs/archive/legacy-district-builders/`. Esses arquivos não participam do runtime.
 
-### Veículos
+## WorldContext
 
-`entities/vehicles/vehicle-registry.js` mantém registros por categoria em pools. `VehicleAssetLoader` ouve eventos de registro/desregistro, monta o GLB na raiz do veículo e desmonta o modelo quando o registro sai do mundo. Um contador de geração invalida respostas assíncronas atrasadas para impedir que um GLB termine de carregar em uma raiz já reciclada para outro veículo.
+O `WorldContext` faz leitura explícita de dois adaptadores limitados: `NEXUS_RUNTIME.core` e `NEXUS_RUNTIME.story`. Também injeta `THREE`, `KX`, `window`, `document`, `EventBus`, `RoadNetwork` e `VehicleRegistry`. O proxy encaminha setters dos hooks `liveTick`, `npcTick`, `npcInit` e estado de movimento permitido; uma tentativa de criar dependência sem contrato lança `TypeError`.
 
-### NPCManager
+Isso é uma fronteira de transição: o core/story permanecem scripts clássicos porque várias rotinas do jogo compartilham bindings lexicais. Os builders de distrito não precisam mais ser carregados no mesmo escopo clássico.
 
-`systems/npc/npc-manager.js` considera a posição do jogador e mantém NPCs estáticos e pedestres de rotas próximos. Configuração do bootstrap:
+## RoadNetwork e tráfego
 
-- raio de ativação: 165 m;
-- raio de descarga: 225 m;
-- intervalo de verificação: 0,75 s;
-- limite: quatro novas ativações por atualização de streaming.
+`RoadNetwork` gera pontos arredondados e tangentes unitárias a partir dos vértices dos anéis. `districts-and-transit.js` registra `cw`, `ccw`, `r2`, `r3`, `ring`, `market`, `industry` e `under`; os carros guardam as referências às rotas e `TrafficSystem` continua responsável por atualizar suas posições e velocidades.
 
-Ao descarregar uma entidade, o manager remove colisores e interações, remove a referência de `npcInstances` e chama o `dispose()` do rig, que devolve a instância ao pool.
+O `RoadNetwork` não constrói meshes das estradas; a geometria visual continua no builder do distrito. Isso mantém a malha lógica e sua renderização separadas.
 
-## 3. AssetRegistry e ownership de assets
+## VehicleRegistry
 
-`assets/runtime/asset-registry.js` compartilha carregamentos GLTF embarcados/remotos e deduplica operações pendentes. O cache mantém um lease dos recursos da cena-fonte. Clones têm ownership adicional no consumidor. Assim, desmontar um clone não libera geometrias/texturas ainda referenciadas pelo asset cache ou por outras entidades.
+Cada distrito registra seus veículos no registry e guarda as funções de remoção retornadas por `registerMany()`. Central City registra a frota orbital; Districts & Transit registra tráfego terrestre e aéreo. O loader GLB consulta `getAssetRoots()`, não precisa concatenar globals independentes. No descarte de um distrito, seus veículos são removidos do registry.
 
-O carregador de veículos trabalha com CORS para URLs HTTP(S). Falhas de rede são reportadas por eventos e o veículo é ocultado em vez de mostrar um fallback geométrico simplificado.
+## WorldBuilder e rollback
 
-## 4. DistrictScope
+`buildStage()` aceita entradas com `path` (adaptador clássico) ou `build` (módulo nativo). Um estágio é transacional: caso uma construção falhe, os builders concluídos naquele estágio são descartados em ordem inversa. Builders de distrito devem ser síncronos e retornar função ou objeto `dispose()`.
 
-`world/district-scope.js` marca o baseline da cena e das coleções de colisores/interações no momento em que um distrito começa a ser construído. Depois da construção, `capture()` retém os recursos dos novos objetos de cena.
+## Engine, controles e interação (v6.4)
 
-No `dispose()`:
+| Módulo | Responsabilidade | Contrato |
+|---|---|---|
+| `engine/renderer.js` | WebGLRenderer, sizing, quality, composer e render | `attachCamera`, `setQuality`, `setComposer`, `render`, `dispose` |
+| `engine/camera-controller.js` | Câmera de terceira pessoa, input e obstrução | `rotate`, `rotateAxes`, `update`, `setPosition`, `dispose` |
+| `entities/player/player-controller.js` | Locomoção, gravidade, colisões, rig animation | `update`, `resolveCollisions`, `teleport`, `dispose` |
+| `core/input-manager.js` | Teclado, remapeamento, pointer lock, gamepad e toque | `install`, `setBindings`, `setKey`, `update`, `dispose` |
+| `systems/audio/audio-manager.js` | WebAudio, volumes, efeitos, música e listener | `initialize`, `beep`, `hum`, `startMusic`, `updateListener`, `dispose` |
+| `systems/interaction/interaction-system.js` | Registro e ativação de interações por proximidade | `add`, `remove`, `update`, `interact`, `dispose` |
 
-1. executa callbacks/disposers registrados em ordem inversa;
-2. remove raízes de cena criadas pelo distrito;
-3. remove entradas novas de colisão e interação;
-4. remove nós DOM adicionados ao body depois do baseline;
-5. libera os leases dos recursos rastreados;
-6. emite `district:disposed`.
+`main.js` injeta os serviços e referências do runtime. O renderer e o áudio são criados antes do runtime clássico; player, câmera, input e interações são ligados depois que o core cria cena, rig, câmera, teclas e interações iniciais. O antigo rig do jogador permanece como asset e recebe animação pelo `PlayerController`. A variável global `focus` é temporariamente sincronizada com o foco do `InteractionSystem` para a animação de interação do rig antigo continuar funcionando.
 
-Cada builder deve registrar explicitamente timers, callbacks e entidades que precisem de encerramento além da remoção dos objetos de cena.
+O `InputManager` combina estados por fonte (teclado, gamepad e toque), para que soltar um controle não cancele outro que ainda esteja pressionado. O remapeamento valida conflitos entre ações. O áudio e o renderer podem ser descartados de forma explícita.
 
-## 5. DistrictStreamer e WorldBuilder
+## Adaptadores restantes
 
-`systems/lifecycle/district-streamer.js` decide quando carregar/descarregar regiões conforme a distância do jogador. Usa dois raios (load/unload) para evitar alternância rápida nos limites. `prime()` carrega todas as regiões próximas ao spawn antes do primeiro frame. O bootstrap processa no máximo uma transição de região por tick.
+O bootstrap carrega sete arquivos clássicos:
 
-O `WorldBuilder` mantém o registro de builders ES Modules e suas funções de descarte. Se um conjunto de builders de uma região falhar no meio do carregamento, o streamer descarta em ordem inversa os builders que acabou de construir (rollback).
+- `legacy/core/00-engine-and-core.js`
+- `legacy/core/01-story-and-interactions.js`
+- `legacy/systems/04-gameplay-systems.js`
+- `legacy/systems/05-traffic-and-materials.js`
+- `legacy/systems/10-vehicle-fleet.js`
+- `legacy/entities/11-robot-characters.js`
+- `legacy/world/02-kenney-props.js`
 
-### Regiões configuradas
+Eles preservam o runtime atual e os assets incorporados. Os seis antigos builders de distrito foram removidos da pasta `src/legacy/world` e arquivados em `docs/archive` como referência, não sendo carregados.
 
-| Região | Centro X/Z | Builders | Load | Unload |
-|---|---:|---|---:|---:|
-| Central City | 0 / 0 | `central-city` | 165 m | 225 m |
-| Kenney Props | 0 / 0 | `kenney-props` | 145 m | 205 m |
-| Plaza & Crossings | 0 / 0 | `plaza-and-crossings` | 170 m | 230 m |
-| Submundo | 400 / 0 | `underworld-foundation`, `underworld` | 210 m | 270 m |
+## Validação
 
-### Camada persistente
+```bash
+npm run check
+npm test
+npm run build
+npm run start
+```
 
-`expanded-world`, `districts-and-transit` e `ambient-landscape` são construídos antes de iniciar o streamer e permanecem carregados. Eles formam a espinha dorsal de estradas, conectividade e cenário de escala urbana. A malha viária é intencionalmente persistente: descarregá-la durante uma viagem poderia fazer a superfície da rua desaparecer sob o carro.
+Os 22 testes cobrem storage, Event Bus, dados, QuestSystem, NPCManager, TrafficSystem, WorldBuilder (legado e nativo), GameEngine, RoadNetwork, VehicleRegistry, WorldContext, descarte condicional de `DistrictScope`, Renderer, CameraController, PlayerController, InputManager (incluindo fontes concorrentes, gamepad e remapeamento), AudioManager e InteractionSystem. A validação visual WebGL e de performance precisa ser feita em navegador com aceleração gráfica.
 
-Os detalhes localizados (props, estruturas de distritos, passagens e cruzamentos) são streamed separadamente. O Submundo foi extraído da antiga `expanded-world.js` para `districts/underworld-foundation.js`; sua fundação e seu overlay (`underworld.js`) são construídos/destruídos como uma única região.
+## Próximas migrações
 
-O módulo da fundação considera o Submundo como o volume `300 < x < 500` e `|z| < 100` ao aplicar/restaurar ambiente subterrâneo. Ao sair dessa área, o ambiente da superfície é restaurado; o disposer também trata o caso de descarte durante uma transição.
-
-## 6. PerformanceMonitor
-
-`systems/performance/performance-monitor.js` coleta amostras e emite `performance:sample` com:
-
-- FPS estimado e tempo médio/p95 de frame;
-- geometrias/texturas reportadas por `renderer.info.memory`;
-- draw calls e triângulos reportados por `renderer.info.render`;
-- leases e bytes estimados do ResourceManager;
-- contagem de assets cacheados/pendentes;
-- categorias/pools de veículos;
-- NPCs ativos/pendentes e totais de spawn/unload;
-- status de regiões streamed;
-- heap JS quando `performance.memory.usedJSHeapSize` é exposto pelo navegador.
-
-A API `performance.memory` não é padronizada e pode retornar `null`. `renderer.info` reporta contagens do Three.js, não o total exato da memória no driver.
-
-## 7. Ordem de inicialização e descarte
-
-O bootstrap `main.js` cria managers (EventBus, ResourceManager, AssetRegistry, registries e factories), instancia Core/Gameplay, constrói o backbone persistente, instala NPC/tráfego, executa `DistrictStreamer.prime()`, instala o monitor de performance e só então inicia o GameEngine.
-
-No encerramento, o engine para primeiro; managers e builders são descartados; carregadores soltam leases e pools; AssetRegistry libera o cache-fonte; Renderer e ResourceManager encerram por último. O descarte é idempotente nos serviços principais.
-
-## 8. Testes e critérios
-
-- referências compartilhadas sobrevivem ao release de um proprietário e são descartadas no último release;
-- owners podem liberar leases em lote;
-- pools reutilizam, resetam, limitam ociosos e destroem o excesso;
-- registros de veículos voltam ao pool sem deixar GLB montado;
-- DistrictStreamer usa histerese, prime e rollback;
-- NPCManager remove colisores/interações quando descarrega pedestres;
-- PerformanceMonitor reporta frame, renderer, memória estimada e streaming;
-- todos os imports relativos resolvem e builders de distrito exportam `build(context)`.
-
-Comandos: `npm run check`, `npm test`, `npm run build`. Os testes são executados sem um contexto WebGL real. A inspeção visual no navegador continua necessária para validar aparência, transições e comportamento sob tráfego.
-
-## Hotfix 6.7.1 — Assets e minimapa
-
-Os GLBs da família Kenney Urban Kit referenciam imagens externas relativas em `Textures/`. Esses arquivos agora são publicados em `public/Textures/`, com mapas procedurais locais. `GameplayRuntime` consome o array `interactions` exposto pelo CoreRuntime para renderizar marcadores no minimapa.
-
-
-## Hotfix 6.7.2 — BootController
-
-O fluxo de entrada não pertence ao `InputManager`: `BootController` recebe o documento, estado de prontidão, função de start e callback de erro por injeção. O botão só é habilitado depois de a GameEngine iniciar. A rotina `CoreRuntime.startGame()` faz a transição de interface antes de inicializar capacidades opcionais. O `InputManager` só pausa na transição de Pointer Lock ativo para inativo, não na primeira tentativa recusada.
+1. Separar o `CoreRuntime` ainda clássico em estado de jogo, UI de pause/terminal e ciclo de atualização.
+2. Migrar o rig/factory de robôs e os adapters de assets para APIs ES com ciclo de vida explícito.
+3. Extrair a construção visual das estradas para `RoadGeometryBuilder`, separada do grafo lógico `RoadNetwork`.
+4. Transformar os últimos callbacks globais de story/NPC em registros e eventos declarativos.
+5. Remover os sete adapters restantes e o `legacy-loader` quando nenhum binding lexical compartilhado depender deles.

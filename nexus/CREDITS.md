@@ -42,7 +42,3 @@ Os arquivos são carregados em runtime pelos endereços CDN publicados nas pági
 ## NEXUS 4.5
 - Os vendedores das três barracas centrais usam o personagem robótico low-poly já incluído no kit de personagens do projeto (rig/animações compartilhados); não são adicionados modelos humanos externos.
 - Os três modelos GLB CC0 da Mint são compartilhados por toda a frota terrestre, orbital e aérea. As viaturas usam os mesmos modelos com barra luminosa. Os materiais emissivos são neutralizados para remover o halo excessivo; os placeholders geométricos antigos não são exibidos.
-
-## Texturas procedurais do hotfix v6.7.1
-
-Os arquivos em `public/Textures/` (`concrete.png`, `metal.png`, `metal_wall.png`, `planks.png`, `roof.png`, `signs.png`, `truck.png`, `truck_alien.png` e `wall.png`) foram gerados proceduralmente para este projeto como substitutos locais de URIs ausentes referenciados nos GLBs. Eles não são os bitmaps originais de Kenney.

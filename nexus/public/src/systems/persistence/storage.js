@@ -1,5 +1,5 @@
 // Adaptador resiliente para localStorage. Mantém a campanha separada das preferências.
-export function createStorageAdapter(storageProvider = () => null) {
+export function createStorageAdapter(storageProvider = () => globalThis.localStorage) {
   function getStorage() { try { return storageProvider(); } catch { return null; } }
   return {
     read(key, fallback = null) {
