@@ -1,7 +1,7 @@
 {
   "name": "nexus",
   "version": "6.4.0",
-  "description": "NEXUS \u2014 Night City cyberpunk open-world game (modular engine architecture)",
+  "description": "NEXUS — Night City cyberpunk open-world game (modular engine architecture)",
   "private": true,
   "scripts": {
     "start": "node server.js",
@@ -11,6 +11,6 @@
     "build": "npm run check"
   },
   "engines": {
-    "node": ">=18"
+    "node": "24.x"
   }
 }
