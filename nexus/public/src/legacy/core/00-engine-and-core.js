@@ -1,5 +1,5 @@
 // NEXUS v6.4 — adaptador de runtime base (compatibilidade global; veja docs/ARCHITECTURE.md).
-const { KC, KX, KB, KA } = window.NEXUS_ASSETS;
+const { KC, KX, KB, KA, KT } = window.NEXUS_ASSETS;
 
 const $=id=>document.getElementById(id);
 const rendererService=window.NEXUS_RENDERER_SERVICE;

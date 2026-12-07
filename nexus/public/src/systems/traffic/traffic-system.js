@@ -21,8 +21,11 @@ export class TrafficSystem {
         if (obstacle.x1 < x - 7 || obstacle.x0 > x + 7 || obstacle.z1 < z - 7 || obstacle.z0 > z + 7) return false;
         const tx = Math.abs(tangent[0]);
         const tz = Math.abs(tangent[1]);
-        const halfX = tx * 1.88 + tz * .96 + (obstacle.x1 - obstacle.x0) / 2 + .24;
-        const halfZ = tz * 1.88 + tx * .96 + (obstacle.z1 - obstacle.z0) / 2 + .24;
+        // Meia-extensão do CARRO (comprimento 1.88 ao longo do trajeto, largura .96, folga .24).
+        // Antes somava também a meia-largura do obstáculo, que já está em x0..x1: prédios grandes
+        // bloqueavam a faixa muito além da própria parede e travavam as rotas inteiras.
+        const halfX = tx * 1.88 + tz * .96 + .24;
+        const halfZ = tz * 1.88 + tx * .96 + .24;
         return x > obstacle.x0 - halfX && x < obstacle.x1 + halfX && z > obstacle.z0 - halfZ && z < obstacle.z1 + halfZ;
       });
       if (worldBlocked) return true;

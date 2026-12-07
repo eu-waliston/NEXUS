@@ -1,4 +1,5 @@
 import { beginDistrictScope } from '../district-scope.js';
+import { stepWalker } from '../../systems/npc/walker-nav.js';
 
 /** Distrito underworld: builder nativo com dependências explícitas e descarte próprio. */
 export function build(context) {
@@ -107,17 +108,18 @@ export function build(context) {
       addNpc(5,'Idle_Neutral',43,55,Math.PI,'Hound',['Eu cuido da porta. O que acontece depois é problema de quem entrou.','A cidade tem olhos em cada esquina. Aqui nós temos pessoas.'],0);
       addNpc(2,'Wave',-28,49,0,'Echo',['Eu transmito lutas, shows e recados que não podem ficar gravados.','A melhor história é aquela que termina antes de virar prova.'],[['Canal de rádio clandestino',16,'i']]);
       const paths=[
-       [[CX-48,-34],[CX-32,-34],[CX-16,-34],[CX,-34],[CX+16,-34],[CX+32,-34],[CX+48,-34]],
-       [[CX-48,34],[CX-30,34],[CX-12,34],[CX+12,34],[CX+30,34],[CX+48,34]],
-       [[CX-48,62],[CX-48,52],[CX-24,52],[CX-24,62]],
-       [[CX+48,62],[CX+48,52],[CX+24,52],[CX+24,62]],
+       [[CX-48,-26.5],[CX-32,-26.5],[CX-16,-26.5],[CX,-26.5],[CX+16,-26.5],[CX+32,-26.5],[CX+48,-26.5]],
+       [[CX-48,27],[CX-30,27],[CX-12,27],[CX+12,27],[CX+30,27],[CX+48,27]],
+       [[CX-48,57],[CX-48,52],[CX-24,52],[CX-24,57]],
+       [[CX+48,57],[CX+48,52],[CX+24,52],[CX+24,57]],
        [[CX-5,-45],[CX-5,-30],[CX+5,-30],[CX+5,-45]]
       ];
       paths.forEach((pts,i)=>{const o=mkN(i+1,'Walk',pts[0][0],pts[0][1],0);extraWalkers.push({...o,pts,k:1,v:1.15+(i%3)*.18});});
-      const oldTick=npcTick;
-      npcTick=dt=>{if(oldTick)oldTick(dt);if(context.paused||context.termOpen||player.position.x<300)return;const p=player.position;
+      // CORREÇÃO: lê e publica o tick no runtime; a variável local nunca chegava ao loop do jogo.
+      const oldTick=context.npcTick;
+      npcTick=context.npcTick=dt=>{if(oldTick)oldTick(dt);if(context.paused||context.termOpen||player.position.x<300)return;const p=player.position;
        extraNpcs.forEach(n=>{n.mx.update(dt);const dx=p.x-n.root.position.x,dz=p.z-n.root.position.z;if(dx*dx+dz*dz<100&&Math.abs(p.y-n.root.position.y)<8){const a=Math.atan2(dx,dz)-n.root.rotation.y;n.root.rotation.y+=Math.atan2(Math.sin(a),Math.cos(a))*Math.min(1,dt*3);}});
-       extraWalkers.forEach(w=>{w.mx.update(dt);const t=w.pts[w.k],r=w.root.position,dx=t[0]-r.x,dz=t[1]-r.z,L=Math.hypot(dx,dz);if(L<.45){w.k=(w.k+1)%w.pts.length;return;}const step=Math.min(L,w.v*dt),nx=r.x+dx/L*step,nz=r.z+dz/L*step;if(window.__npcCanMove&&!window.__npcCanMove(nx,nz,.42,0)){w.k=(w.k+1)%w.pts.length;return;}r.x=nx;r.z=nz;const a=Math.atan2(dx,dz)-w.root.rotation.y;w.root.rotation.y+=Math.atan2(Math.sin(a),Math.cos(a))*Math.min(1,dt*6);});
+       extraWalkers.forEach(w=>{w.mx.update(dt);stepWalker(w,dt,{radius:.42});});
       };
      };
      const oldLive=liveTick;liveTick=(T,dt)=>{if(oldLive)oldLive(T,dt);clubBeat();};

@@ -1,4 +1,5 @@
 import { beginDistrictScope } from '../district-scope.js';
+import { stepWalker } from '../../systems/npc/walker-nav.js';
 
 /** Distrito districts-and-transit: builder nativo com dependências explícitas e descarte próprio. */
 export function build(context) {
@@ -17,6 +18,7 @@ export function build(context) {
      const box=(w,h,d,x,y,z,m,o)=>{const k=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);k.position.set(x,y,z);scene.add(k);if(o)occ.push(k);return k;};
      const save=()=>window.__save&&window.__save();
      let rc=0;const road=(cx,cz,w,d,tex)=>{const m=new THREE.MeshStandardMaterial({map:T(tex||'asp',w/4,d/4),color:tex?0x9a8f86:0xa0a8bc,roughness:.55,metalness:.25});if(!tex){m.roughnessMap=T('aspr',w/4,d/4,false);m.userData.wet=true;}
+      m.polygonOffset=true;m.polygonOffsetFactor=-1;m.polygonOffsetUnits=-(40+Math.round(rc/.0004)*2);
       const p=new THREE.Mesh(new THREE.PlaneGeometry(w,d),m);p.rotation.x=-H;p.position.set(cx,.025+(rc+=.0004),cz);scene.add(p);};
      const strip=(x,z,w,l,c)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,l),bas(c));m.rotation.x=-H;m.position.set(x,.05,z);scene.add(m);return m;};
      const curveRoad=(points,width,material)=>{const curve=new THREE.QuadraticBezierCurve3(new THREE.Vector3(points[0][0],.043,points[0][1]),new THREE.Vector3(points[1][0],.043,points[1][1]),new THREE.Vector3(points[2][0],.043,points[2][1]));const count=36,verts=[],uv=[],idx=[];for(let i=0;i<=count;i++){const t=i/count,p=curve.getPoint(t),tan=curve.getTangent(t),nx=-tan.z,nz=tan.x;verts.push(p.x+nx*width/2,p.y,p.z+nz*width/2,p.x-nx*width/2,p.y,p.z-nz*width/2);uv.push(t,0,t,1);if(i<count){const a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2);}}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();const mesh=new THREE.Mesh(geo,material);mesh.material.side=THREE.DoubleSide;scene.add(mesh);return curve;};
@@ -42,7 +44,7 @@ export function build(context) {
      const wcol=(x,z,ry,lx,lz,w,d,h,y=0)=>{const q=wp(x,z,ry,lx,lz),sw=Math.abs(Math.sin(ry))>.5,c=addCol(q[0],q[1],sw?d:w,sw?w:d,h+y);if(y)c.y0=y;return c;};
      const plats=[],anim=[],fl=[],metroDoors=[];let bar,opt,flr;
      // NPCs respeitam o mesmo volume de colisão do mundo: nunca atravessam paredes, bancas ou máquinas.
-     window.__npcCanMove=(x,z,r=.38,y=0)=>!colliders.some(ob=>!ob.off&&(ob.h||0)>.65&&(ob.y0||0)<=y+1.2&&x>ob.x0-r&&x<ob.x1+r&&z>ob.z0-r&&z<ob.z1+r);
+     window.__npcCanMove=(x,z,r=.38,y=0)=>!colliders.some(ob=>!ob.off&&(ob.h||0)>y+.65&&(ob.y0||0)<=y+1.2&&x>ob.x0-r&&x<ob.x1+r&&z>ob.z0-r&&z<ob.z1+r);
      // ================= TRÁFEGO EM ROTAS =================
      const arc=(r,a0,a1,st)=>{const o=[],d=a1<a0?-1:1;for(let a=a0;d>0?a<=a1:a>=a1;a+=d*st)o.push([r*Math.cos(a*Math.PI/180),r*Math.sin(a*Math.PI/180)]);return o;};
      const ringA=arc(12.6,66,-162,12),S66=[[1.5,66],[1.5,24],[3,16.5]];
@@ -127,7 +129,8 @@ export function build(context) {
       lamps([[-103,-48],[-93,-48],[-103,-16],[-93,-16],[-103,16],[-93,16],[-103,48],[-93,48]].map(p=>p),[MG,CY,YE]);
       const hs=[40,55,35,60,45,50,38,58,44,52,36,48];
       [-45,-27,-9,9,27,45].forEach((z,i)=>{building(-112.5,z,9,14,hs[i],0,true);band(-112.5,z,9,14,hs[i],i);});
-      [-45,-27,-9,27,45].forEach((z,i)=>{building(-84,z,8,14,hs[i+6],0,true);band(-84,z,8,14,hs[i+6],i+1);});
+      // Prédios em z=±45 ficavam em cima do trecho z=±46 do loop de carros (rota bloqueada). Mantém só os que não cruzam a pista.
+     [-45,-27,-9,27,45].forEach((z,i)=>{if(Math.abs(z)>40)return;building(-84,z,8,14,hs[i+6],0,true);band(-84,z,8,14,hs[i+6],i+1);});
       // portais
       [-52,52].forEach(z=>{[-5.5,5.5].forEach(a=>{box(.8,8,.8,CXn+a,4,z,std(0x1b2236,.5,.6),1);addCol(CXn+a,z,.8,.8,8);});box(12,1.2,.8,CXn,8.4,z,bas(MG),1);const s=signMesh('NEON MARKET',C.cy,10,2.2,CXn,10.4,z,0);s.material.transparent=true;s.material.side=THREE.DoubleSide;fl.push(s);});
       // Árvores sintéticas: copas facetadas, anéis LED e troncos com colisão.
@@ -155,12 +158,12 @@ export function build(context) {
       const hm=std(0x2b3038,.7,.5),mk=[[111.5,-38,12,26,16],[111.5,-4,12,24,20],[111.5,32,12,28,14]];
       mk.forEach(([x,z,w,d,h],i)=>{building(x,z,w,d,h,0,true);for(let k=0;k<3;k++)box(w,3,d/3-.4,x,h+1.5,z-d/3+k*d/3,hm,0).rotation.z=.0;band(x,z,w,d,h,i);box(2.4,34,2.4,x-2,17,z-d/2+3,hm,1);box(2.8,.6,2.8,x-2,34.2,z-d/2+3,bas(0xff2040));});
       // tanques
-      [-46,-34,-22].forEach(z=>{const t=new THREE.Mesh(new THREE.CylinderGeometry(3.5,3.5,10,16),std(0x4a5260,.5,.7));t.position.set(86,5,z);scene.add(t);occ.push(t);addCol(86,z,7,7,10);const r=new THREE.Mesh(new THREE.TorusGeometry(3.55,.1,6,24),bas(OR));r.rotation.x=H;r.position.set(86,7,z);scene.add(r);});
+      [-56,-34,-22].forEach(z=>{const t=new THREE.Mesh(new THREE.CylinderGeometry(3.5,3.5,10,16),std(0x4a5260,.5,.7));t.position.set(86,5,z);scene.add(t);occ.push(t);addCol(86,z,7,7,10);const r=new THREE.Mesh(new THREE.TorusGeometry(3.55,.1,6,24),bas(OR));r.rotation.x=H;r.position.set(86,7,z);scene.add(r);});
       for(let z=-50;z<=-18;z+=8)box(.5,7,.5,91,3.5,z,hm,0);const pp=new THREE.Mesh(new THREE.CylinderGeometry(.35,.35,34,8),std(0x7a3a1a,.6,.6));pp.rotation.x=H;pp.position.set(91,6.5,-34);scene.add(pp);
       // pátio de contêineres
-      for(let i=0;i<14;i++){const x=79+(i%2)*7.5,z=22+Math.floor(i/2)*6.5,c=[0x7a3a2a,0x3a5a7a,0x6a6a3a,0x5a3a6a][i%4];box(6,2.6,2.4,x,1.3,z,tm(c),1);addCol(x,z,6,2.4,2.6);if(i%2){box(6,2.6,2.4,x,3.9,z,tm(c^0x202020),1);}}
+      for(let i=0;i<14;i++){const x=79+(i%2)*7.5,z=22+Math.floor(i/2)*6.5;if(Math.abs(z-46)<5)continue;const c=[0x7a3a2a,0x3a5a7a,0x6a6a3a,0x5a3a6a][i%4];box(6,2.6,2.4,x,1.3,z,tm(c),1);addCol(x,z,6,2.4,2.6);if(i%2){box(6,2.6,2.4,x,3.9,z,tm(c^0x202020),1);}}
       // Vegetação tecnológica no pátio, fora da faixa de tráfego e dos contêineres.
-      const indTrees=[[74,-50],[74,-28],[74,44],[74,60]];indTrees.forEach(([x,z],i)=>{const g=new THREE.Group(),tr=new THREE.Mesh(new THREE.CylinderGeometry(.15,.23,2.3,7),std(0x202d38,.8,.25)),cr=new THREE.Mesh(new THREE.IcosahedronGeometry(1.05,1),new THREE.MeshStandardMaterial({color:0x152b3b,emissive:i%2?CY:OR,emissiveIntensity:.17,flatShading:true}));tr.position.y=1.15;cr.position.y=2.8;g.add(tr,cr);for(let k=0;k<2;k++){const ring=new THREE.Mesh(new THREE.TorusGeometry(.72+k*.22,.035,5,18),bas(i%2?CY:OR));ring.rotation.x=H;ring.position.y=1.75+k*.48;g.add(ring);}g.position.set(x,0,z);scene.add(g);addCol(x,z,2.25,2.25,4.1);});
+      const indTrees=[[74,-50],[74,-28],[74,38],[74,60]];indTrees.forEach(([x,z],i)=>{const g=new THREE.Group(),tr=new THREE.Mesh(new THREE.CylinderGeometry(.15,.23,2.3,7),std(0x202d38,.8,.25)),cr=new THREE.Mesh(new THREE.IcosahedronGeometry(1.05,1),new THREE.MeshStandardMaterial({color:0x152b3b,emissive:i%2?CY:OR,emissiveIntensity:.17,flatShading:true}));tr.position.y=1.15;cr.position.y=2.8;g.add(tr,cr);for(let k=0;k<2;k++){const ring=new THREE.Mesh(new THREE.TorusGeometry(.72+k*.22,.035,5,18),bas(i%2?CY:OR));ring.rotation.x=H;ring.position.y=1.75+k*.48;g.add(ring);}g.position.set(x,0,z);scene.add(g);addCol(x,z,2.25,2.25,4.1);});
       signMesh('FERRO-VELHO // 24H',CY,6,1.2,105.3,8,-38,H);signMesh('RECUPERAÇÃO DE DADOS',MG,7,1.2,105.3,11,32,H);
       // guindaste
       [93,103].forEach(x=>box(.8,14,.8,x,7,-12,hm,1));box(11,.8,1,98,14.4,-12,std(0xFCEE0A,.6,.4),0);const trol=box(1.4,.6,1.4,98,13.8,-12,hm,0),hook=box(.8,.8,.8,98,9,-12,bas(OR),0),cab=box(.1,5,.1,98,11.8,-12,hm,0);
@@ -168,13 +171,13 @@ export function build(context) {
       const arms=[[103,-30],[103,24]].map(([x,z])=>{const b=new THREE.Mesh(new THREE.CylinderGeometry(.8,1,.8,10),hm);b.position.set(x,.4,z);scene.add(b);addCol(x,z,1.8,1.8,4.2);const a1=new THREE.Object3D();a1.position.set(x,.8,z);scene.add(a1);
        const s1=new THREE.Mesh(new THREE.BoxGeometry(.5,3,.5),std(0xFCEE0A,.6,.4));s1.position.y=1.5;a1.add(s1);const a2=new THREE.Object3D();a2.position.y=3;a1.add(a2);const s2=new THREE.Mesh(new THREE.BoxGeometry(.4,.4,2.8),std(0xFCEE0A,.6,.4));s2.position.z=1.4;a2.add(s2);return{a1,a2};});
       // empilhadeiras
-      const fk=[[-10,100],[28,96]].map(([z,x],i)=>{const g=new THREE.Group();const body=new THREE.Mesh(new THREE.BoxGeometry(1.4,1,2.2),std(0xFCEE0A,.6,.4));const fork=new THREE.Mesh(new THREE.BoxGeometry(.9,1.6,.2),hm);fork.position.set(0,.8,1.2);g.add(body,fork);g.position.set(x,.6,z);scene.add(g);addCol(x,z,1.8,2.8,2.5);return{g,z0:z,i};});
+      const fk=[[-10,106.5],[28,106.5]].map(([z,x],i)=>{const g=new THREE.Group();const body=new THREE.Mesh(new THREE.BoxGeometry(1.4,1,2.2),std(0xFCEE0A,.6,.4));const fork=new THREE.Mesh(new THREE.BoxGeometry(.9,1.6,.2),hm);fork.position.set(0,.8,1.2);g.add(body,fork);g.position.set(x,.6,z);scene.add(g);addCol(x,z,1.8,2.8,2.5);return{g,z0:z,i};});
       // vapor das chaminés
       const NV=120,vp=new Float32Array(NV*3),vg=new THREE.BufferGeometry(),src=mk.map(m=>[m[0]-2,m[1]-m[3]/2+3]);for(let i=0;i<NV;i++)vp.set([0,rnd(0,14),0],i*3);vg.setAttribute('position',new THREE.BufferAttribute(vp,3));
       const sp=new THREE.Points(vg,new THREE.PointsMaterial({size:5,map:glowTex,color:0x9aa0aa,transparent:true,opacity:.25,depthWrite:false}));scene.add(sp);
       // portal, válvulas, metrô
       [-3,3].forEach(a=>{box(.7,7,.7,80,3.5,12.5+a,std(0x1b2236,.5,.6),1);addCol(80,12.5+a,.7,.7,7);});box(.8,1,8,80,7.5,12.5,bas(OR),1);const gs=signMesh('ZONA INDUSTRIAL',C.ye,7.6,1.6,79.5,9,12.5,-H);gs.material.transparent=true;fl.push(gs);
-      F.valves=F.valves||0;const vd={};[[80.5,-46],[80.5,-34],[80.5,-22]].forEach(([x,z],i)=>{const v=new THREE.Mesh(new THREE.TorusGeometry(.6,.12,6,12),bas(0xff2040));v.position.set(x,1.6,z);v.rotation.y=H;scene.add(v);vd[i]=0;
+      F.valves=F.valves||0;const vd={};[[80.5,-56],[80.5,-34],[80.5,-22]].forEach(([x,z],i)=>{const v=new THREE.Mesh(new THREE.TorusGeometry(.6,.12,6,12),bas(0xff2040));v.position.set(x,1.6,z);v.rotation.y=H;scene.add(v);vd[i]=0;
        add(x,z,2.4,'Girar válvula',()=>{if(vd[i])return;vd[i]=1;v.material.color.setHex(0x00ff88);F.valves++;beep(300+i*150,.2,'sawtooth',.1);if(F.valves>=3){F.ind=true;S.cr+=30;toast('Pressão restabelecida! +30 créditos.');if(window.__nexusQuestComplete)window.__nexusQuestComplete('industry',40);objective();save();}else toast('Válvula '+F.valves+'/3 aberta.');},0,()=>!vd[i],1.9);});
       metro(98,50,0);
       window.__ind={trol,hook,cab,arms,fk,vp,vg,src,NV,sp};}
@@ -213,7 +216,7 @@ export function build(context) {
       const talk=(n,an,x,z,ry,nm,l,y=0)=>{const o=place(n,an,x,z,ry,y);zoneNpcs.push(o);addCol(x,z,.7,.7,2);const v={n:nm,l,g:0};add(x,z+(Math.cos(ry)>0?2.2:-2.2),2.4,'Conversar com '+nm,()=>window.__openShop(v),0,()=>Math.abs(player.position.y-y)<8,y+2.6);};
       talk(3,'Idle_Neutral',-108.4,-30,Math.PI,'Mãe Luz',['Aqui todo mundo perde algo. Eu vendo o que acharam.']);talk(5,'Wave',-88.1,20,Math.PI,'Kenji',['Ouvi dizer que o mercado nunca fecha.','Cuidado com o Doc Vex, lá embaixo.']);
       talk(2,'Idle_Neutral',-108.4,35,0,'Rina',['Sigo o cheiro do ramen todas as noites.']);talk(6,'Idle_Neutral',-88.1,-12,Math.PI,'Velho Sato',['Já fui engenheiro da Corporação. Hoje vendo sorte.']);
-      talk(4,'Idle_Neutral',90,16,Math.PI,'Mestre Turno',['Três válvulas, três tanques. Faça rápido, a pressão sobe.']);talk(1,'Idle_Neutral',103.2,-18,H,'Operária Zia',['A fumaça vira nuvem. A nuvem vira chuva ácida.']);talk(7,'Wave',91.8,44,0,'Gus Ferro-Velho',['Compro tudo que brilha. Menos o que me olha de volta.']);
+      talk(4,'Idle_Neutral',90,16,Math.PI,'Mestre Turno',['Três válvulas, três tanques. Faça rápido, a pressão sobe.']);talk(1,'Idle_Neutral',103.2,-18,H,'Operária Zia',['A fumaça vira nuvem. A nuvem vira chuva ácida.']);talk(7,'Wave',89.2,38,0,'Gus Ferro-Velho',['Compro tudo que brilha. Menos o que me olha de volta.']);
       talk(3,'Idle_Neutral',0,-118+3,0,'Guia Sky',['Aqui em cima o ar é limpo. Só não olhe para baixo.'],40);
       SK.forEach((d,i)=>{const s=[bar,opt,flr][i],v={n:d[0],g:d[2],l:d[3]};const o=place(i+2,d[1],s.vp[0],s.vp[1],s.ry,40);addCol(s.vp[0],s.vp[1],.7,.7,2).y0=40;zoneNpcs.push(o);
        add(s.ip[0],s.ip[1],2.4,'Comerciar com '+d[0],()=>window.__openShop(v),0,()=>player.position.y>30,42.6);});
@@ -227,8 +230,8 @@ export function build(context) {
        });
       }
       const W=(pts,v,n,y=0)=>{const o=place(n,'Walk',pts[0][0],pts[0][1],0,y);walkers.push({...o,pts,k:1,v,y});};
-      // Caminhos laterais do Neon Market: pedestres circulam fora dos 10 m de pista.
-      [[[-108.4,-44],[-108.4,44]],[[-88.1,44],[-88.1,-44]],[[-108.4,-40],[-108.4,40],[-107.8,40],[-107.8,-40]],[[-88.1,-38],[-88.1,38],[-87.7,38],[-87.7,-38]]].forEach((p,i)=>W(p,.85+i*.12,i+2));
+      // Caminhos laterais do Neon Market: no centro das calçadas (x=-105.5 e -90.5), longe das fachadas dos prédios.
+      [[[-105.6,-39],[-105.6,39]],[[-90.4,39],[-90.4,-39]],[[-105.2,-37],[-105.2,37],[-105.9,37],[-105.9,-37]],[[-90.6,-36],[-90.6,36],[-90.0,36],[-90.0,-36]]].forEach((p,i)=>W(p,.85+i*.12,i+2));
       // Calçadas industriais, longe do corredor de veículos e dos tanques.
       [[[103.2,-50],[103.2,50]],[[91.8,-12],[91.8,50]],[[103.2,45],[91.8,45],[91.8,34]]].forEach((p,i)=>W(p,.9+i*.12,i+1));
       [[[-14,-92],[14,-92],[14,-104],[-14,-104]],[[-30,-95],[-30,-101]],[[30,-101],[30,-95]]].forEach((p,i)=>W(p,.9+i*.1,i+4,40));};
@@ -256,7 +259,7 @@ export function build(context) {
       fl.forEach(m=>{m.material.opacity=Math.random()<.04?.35:1;});
       const near=(x,z,r)=>(p.x-x)*(p.x-x)+(p.z-z)*(p.z-z)<r*r;
       if(near(-98,0,75)||near(98,0,80)||near(0,-100,70)){zoneNpcs.forEach(n=>{const r=n.root.position;if(near(r.x,r.z,60)){n.mx.update(dt);const dx=p.x-r.x,dz=p.z-r.z;if(dx*dx+dz*dz<49&&Math.abs(p.y-r.y)<8){const d=Math.atan2(dx,dz)-n.root.rotation.y;n.root.rotation.y+=Math.atan2(Math.sin(d),Math.cos(d))*Math.min(1,dt*3);}}});
-       walkers.forEach(w=>{const r=w.root.position;if(!near(r.x,r.z,60))return;w.mx.update(dt);const t=w.pts[w.k],dx=t[0]-r.x,dz=t[1]-r.z,L=Math.hypot(dx,dz);if(L<.35){w.k=(w.k+1)%w.pts.length;return;}const step=Math.min(L,w.v*dt),nx=r.x+dx/L*step,nz=r.z+dz/L*step;if(window.__npcCanMove&& !window.__npcCanMove(nx,nz,.36,w.y||0)){w.k=(w.k+1)%w.pts.length;return;}r.x=nx;r.z=nz;const d=Math.atan2(dx,dz)-w.root.rotation.y;w.root.rotation.y+=Math.atan2(Math.sin(d),Math.cos(d))*Math.min(1,dt*6);});}
+       walkers.forEach(w=>{const r=w.root.position;if(!near(r.x,r.z,60))return;w.mx.update(dt);stepWalker(w,dt,{radius:.36});});}
       updateMetroDoors(dt,p);
       const I=window.__ind;if(I&&p.x>40){const t=Math.sin(Tm*.4);I.trol.position.x=98+t*4.5;I.hook.position.x=98+t*4.5;I.cab.position.x=98+t*4.5;I.hook.position.y=9+Math.sin(Tm*.8)*1.5;I.cab.scale.y=1+Math.sin(Tm*.8)*.3;
        I.arms.forEach((a,i)=>{a.a1.rotation.y=Math.sin(Tm*.8+i)*1.2;a.a2.rotation.x=Math.sin(Tm*1.3+i)*.6;});I.fk.forEach(f=>{f.g.position.z=f.z0+Math.sin(Tm*.3+f.i)*10;f.g.rotation.y=Math.cos(Tm*.3+f.i)>0?0:Math.PI;});

@@ -1,4 +1,5 @@
 import { beginDistrictScope } from '../district-scope.js';
+import { stepWalker } from '../../systems/npc/walker-nav.js';
 
 /** Distrito central-city: builder nativo com dependências explícitas e descarte próprio. */
 export function build(context) {
@@ -58,7 +59,7 @@ export function build(context) {
      // ---- árvores digitais menores
      const tgm=new THREE.CylinderGeometry(.1,.18,2.4,8),cgm=new THREE.IcosahedronGeometry(1.1,1),tmm=new THREE.MeshStandardMaterial({color:0x111a2b,emissive:CY,emissiveIntensity:.25,metalness:.6,roughness:.4}),
       cms=[CY,MG].map(c=>new THREE.MeshBasicMaterial({color:c,wireframe:true,transparent:true,opacity:.85})),crowns=[];
-     [[5.5,13.5],[-5.5,13.5],[5.5,30],[-5.5,30],[5.5,-18],[-5.5,-14],[17,5.5],[-17,5.5],[17,-5.5],[-17,-5.5]].forEach(([x,z],i)=>{const g=new THREE.Group(),tr=new THREE.Mesh(tgm,tmm),cr=new THREE.Mesh(cgm,cms[i%2]),
+     [[8.4,13.5],[-8.4,13.5],[5.5,30],[-5.5,30],[5.5,-18],[-5.5,-14],[17,5.5],[-17,5.5],[17,-5.5],[-17,-5.5]].forEach(([x,z],i)=>{const g=new THREE.Group(),tr=new THREE.Mesh(tgm,tmm),cr=new THREE.Mesh(cgm,cms[i%2]),
       core=new THREE.Mesh(new THREE.SphereGeometry(.3,8,6),new THREE.MeshBasicMaterial({color:i%2?MG:CY}));tr.position.y=1.2;cr.position.y=core.position.y=3.2;g.add(tr,cr,core);g.position.set(x,0,z);scene.add(g);
       addCol(x,z,.5,.5,3);glow(x,z,i%2?MG:CY,6);crowns.push(cr);});
      // ---- skyline, faixas de neon, letreiros
@@ -129,19 +130,23 @@ export function build(context) {
        const state={model,mixer,anim};
        const npc={root,mx:{update(dt){if(!state.externalStatic)mixer.update(dt);}},_nexusState:state,_nexusAnim:anim};window.__nexusNpcInstances.push(npc);return npc;
       };
-      const stands=[[4.5,22,-.85,'Wave'],[-24.2,8,-2.29,'Idle_Neutral'],[10,-31.5,0,'Idle_Neutral']].map(([x,z,ry,a],i)=>{addCol(x,z,.7,.7,2);let k=0;
+      const stands=[[6.2,22,-.85,'Wave'],[-24.2,2.4,-2.29,'Idle_Neutral'],[10,-31.5,0,'Idle_Neutral']].map(([x,z,ry,a],i)=>{addCol(x,z,.7,.7,2);let k=0;
        add(x,z,2.4,'Conversar',()=>{toast(talk[i][k++%2]);beep(380+i*60,.08,'triangle',.1);},0,()=>true,2.6);return mkN(i,a,x,z,ry);});
       if(typeof npc!=='undefined'&&npc)npc.visible=false;
       const kiraRobot=mkN(7,'Idle_Neutral',-22,-12,0);stands.push(kiraRobot);
-      const ring=a0=>Array.from({length:20},(_,k)=>{const a=a0+k/20*Math.PI*2;return[Math.cos(a)*8.4,Math.sin(a)*8.4];});
-      const walkers=[[ring(0),1.5],[ring(Math.PI),1.8],[[[4.2,15],[4.2,32],[-4.2,32],[-4.2,15]],1.6],[[[16,-4],[27,-4],[27,4],[16,4]],1.4],[[[-16,-4],[-27,-4],[-27,4],[-16,4]],1.7]]
+      const ring=a0=>Array.from({length:20},(_,k)=>{const a=a0+k/20*Math.PI*2;return[Math.cos(a)*7,Math.sin(a)*7];});
+      const walkers=[[ring(0),1.5],[ring(Math.PI),1.8],[[[6,19],[6,32],[-6,32],[-6,19]],1.6],[[[16,-4],[27,-4],[27,4],[16,4]],1.4],[[[-16,-4],[-27,-4],[-27,4],[-16,4]],1.7]]
        .map(([pts,v],i)=>({pts,v,k:1,...mkN(i+3,'Walk',pts[0][0],pts[0][1],0)}));
-      npcTick=dt=>{if(context.paused||context.termOpen||player.position.x>100)return;const p=player.position;
+      const centralNpcTick=dt=>{if(context.paused||context.termOpen||player.position.x>100)return;const p=player.position;
        stands.forEach(n=>{n.mx.update(dt);const dx=p.x-n.root.position.x,dz=p.z-n.root.position.z;if(dx*dx+dz*dz<49){const d=Math.atan2(dx,dz)-n.root.rotation.y;n.root.rotation.y+=Math.atan2(Math.sin(d),Math.cos(d))*Math.min(1,dt*3);}});
        (window.__centralMarketBots||[]).forEach(n=>{n.mx.update(dt);const dx=p.x-n.root.position.x,dz=p.z-n.root.position.z;if(dx*dx+dz*dz<49){const d=Math.atan2(dx,dz)-n.root.rotation.y;n.root.rotation.y+=Math.atan2(Math.sin(d),Math.cos(d))*Math.min(1,dt*3);}});
-       walkers.forEach(w=>{w.mx.update(dt);const t=w.pts[w.k],r=w.root.position,dx=t[0]-r.x,dz=t[1]-r.z,L=Math.hypot(dx,dz);if(L<.35){w.k=(w.k+1)%w.pts.length;return;}
-        const nx=r.x+dx/L*w.v*dt,nz=r.z+dz/L*w.v*dt;if(window.__npcCanMove&&!window.__npcCanMove(nx,nz,.38,0)){w.k=(w.k+1)%w.pts.length;return;}
-        r.x=nx;r.z=nz;const d=Math.atan2(dx,dz)-w.root.rotation.y;w.root.rotation.y+=Math.atan2(Math.sin(d),Math.cos(d))*Math.min(1,dt*6);});};if(window.__npcReady)window.__npcReady(mkN);};
+       walkers.forEach(w=>{w.mx.update(dt);stepWalker(w,dt,{radius:.38});});};
+      // CORREÇÃO: o tick precisa ser publicado no runtime (context.npcTick). Atribuir só à variável local
+      // deixava stands, caminhantes e bots do mercado sem animação e sem movimento. Encadeia com o tick anterior.
+      const previousNpcTick=context.npcTick;
+      npcTick=dt=>{previousNpcTick?.(dt);centralNpcTick(dt);};
+      context.npcTick=npcTick;
+      if(window.__npcReady)window.__npcReady(mkN);};
     
   context.liveTick = liveTick;
   context.npcInit = npcInit;

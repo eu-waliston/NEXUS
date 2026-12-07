@@ -1,4 +1,5 @@
 import { beginDistrictScope } from '../district-scope.js';
+import { stepWalker } from '../../systems/npc/walker-nav.js';
 
 /** Distrito expanded-world: builder nativo com dependências explícitas e descarte próprio. */
 export function build(context) {
@@ -16,7 +17,9 @@ export function build(context) {
      const save=()=>window.__save&&window.__save();
      if(S.cr===undefined)S.cr=40;S.inv=S.inv||{};
      // ---------- ruas ampliadas
-     const road=(cx,cz,w,d)=>{const m=new THREE.MeshStandardMaterial({map:T('asp',w/4,d/4),roughnessMap:T('aspr',w/4,d/4,false),color:0xa0a8bc,roughness:.5,metalness:.3});m.userData.wet=true;
+     let rdN=0;const road=(cx,cz,w,d)=>{const m=new THREE.MeshStandardMaterial({map:T('asp',w/4,d/4),roughnessMap:T('aspr',w/4,d/4,false),color:0xa0a8bc,roughness:.5,metalness:.3});m.userData.wet=true;
+      // Ruas sobrepostas no mesmo y brigavam no depth buffer (near=.1): cada trecho ganha um polygonOffset próprio.
+      m.polygonOffset=true;m.polygonOffsetFactor=-1;m.polygonOffsetUnits=-(1+(rdN++)*2);
       const p=new THREE.Mesh(new THREE.PlaneGeometry(w,d),m);p.rotation.x=-H;p.position.set(cx,.02,cz);scene.add(p);};
      // The four perimeter avenues stop at the tangent points; curved ribbons complete their corners.
      [[0,-68,116,8],[0,68,116,8],[-68,0,8,116],[68,0,8,116],[0,49,6,30],[-41,9,46,6],[-21,6,6,12],[45,12.5,44,5],[21,7.75,5,9.5],[0,-84,8,36],
@@ -108,7 +111,7 @@ export function build(context) {
       for(let r=0;r<4;r++){const b=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,rnd(1.5,3),4),std(0x7a3a1a,.7,.6));b.position.set(sl.position.x+rnd(-2,2),h+.5,sl.position.z);b.rotation.set(rnd(-.4,.4),0,rnd(-.4,.4));scene.add(b);}}
       const sc=new THREE.Mesh(new THREE.OctahedronGeometry(.3),bas(OR));sc.position.set(CX+x+rnd(-4,4),.8,z+rnd(-6,6));scene.add(sc);let got=false;
       add(sc.position.x,sc.position.z,2.2,'Recolher sucata',()=>{got=true;sc.visible=false;S.cr+=8;beep(900,.1);toast('+8 créditos de sucata.');objective();save();},0,()=>!got&&player.position.x>300,1.4);});
-     [[-24,-3.4],[-4,3.4],[16,-3.4],[32,3.4],[-8,42],[8,42],[-44,-44],[44,44]].forEach(([x,z])=>{const b=new THREE.Mesh(new THREE.CylinderGeometry(.45,.4,1,10),std(0x5a2a1a,.8,.5));b.position.set(CX+x,.5,z);scene.add(b);addCol(CX+x,z,.9,.9,1);
+     [[-24,-3.4],[-4,3.4],[16,-3.4],[32,3.4],[-8,37.5],[8,37.5],[-44,-38],[44,38]].forEach(([x,z])=>{const b=new THREE.Mesh(new THREE.CylinderGeometry(.45,.4,1,10),std(0x5a2a1a,.8,.5));b.position.set(CX+x,.5,z);scene.add(b);addCol(CX+x,z,.9,.9,1);
       const f=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:OR,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true}));f.position.set(CX+x,1.5,z);f.scale.set(1.8,2.2,1);scene.add(f);flames.push(f);glow(CX+x,z,OR,9).position.x=CX+x;});
      const bl=[];for(let i=0;i<30;i++){const x=CX-38+i*2.6;const m=new THREE.Mesh(new THREE.SphereGeometry(.12,6,5),bas(0xffd9a0));m.position.set(x,4.4-Math.sin(i*.4)*.35,0);scene.add(m);}
      // entrada/saída
@@ -138,7 +141,7 @@ export function build(context) {
       X('Rui, o veterano',-22,23,2.4,'Idle_Neutral',0,['Antes da Árvore, o céu tinha estrelas. Dizem.']),
       X('Irmão Byte',22,24,-2.4,'Wave',0,['A Árvore é o coração de NEXUS. Nós somos as raízes.']),
       X('Zip, entregador',6,36,3.1,'Idle_Neutral',0,['Entrego qualquer coisa. Menos de graça.']),
-      X('Ferro, guarda',-3,43,0,'Idle_Neutral',0,['Quem desce aqui sobe diferente.']),
+      X('Ferro, guarda',-3,37,0,'Idle_Neutral',0,['Quem desce aqui sobe diferente.']),
       X('Loop, músico',34,-26,H*2,'Wave',0,['♪ ...ninguém ouve, mas a música não para ♪']),
       X('Ghost-9',-30,7,Math.PI,'Idle_Neutral',[['Fragmento de identidade',18,'i'],['Chave de dados',24,'i']],['Identidade nova. História velha.']),
       X('Cipher',-10,7,Math.PI,'Wave',[['Pacote de exploits fictício',28,'i'],['Chip cifrado',16,'i']],['Não existe rede segura. Só rede cara.']),
@@ -166,9 +169,7 @@ export function build(context) {
       sflick.forEach(m=>{m.material.opacity=Math.random()<.05?.25:1;});
       if(Math.random()<dt*.6)beep(1400+Math.random()*600,.03,'sine',.03);
       subNpc.forEach(n=>{n.mx.update(dt);const dx=p.x-n.root.position.x,dz=p.z-n.root.position.z;if(dx*dx+dz*dz<64){const d=Math.atan2(dx,dz)-n.root.rotation.y;n.root.rotation.y+=Math.atan2(Math.sin(d),Math.cos(d))*Math.min(1,dt*3);}});
-      walk.forEach(w=>{w.mx.update(dt);const t=w.pts[w.k],r=w.root.position,dx=t[0]-r.x,dz=t[1]-r.z,L=Math.hypot(dx,dz);if(L<.35){w.k=(w.k+1)%w.pts.length;return;}
-       const nx=r.x+dx/L*w.v*dt,nz=r.z+dz/L*w.v*dt;if(window.__npcCanMove&&!window.__npcCanMove(nx,nz,.36,0)){w.k=(w.k+1)%w.pts.length;return;}
-       r.x=nx;r.z=nz;const d=Math.atan2(dx,dz)-w.root.rotation.y;w.root.rotation.y+=Math.atan2(Math.sin(d),Math.cos(d))*Math.min(1,dt*6);});};
+      walk.forEach(w=>{w.mx.update(dt);stepWalker(w,dt,{radius:.36});});};
     
   context.liveTick = liveTick;
     scope.captureGlobals();

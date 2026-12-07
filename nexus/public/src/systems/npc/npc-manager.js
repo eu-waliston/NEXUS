@@ -1,3 +1,5 @@
+import { stepWalker } from './walker-nav.js';
+
 /**
  * NPCManager — coordena o spawn dos NPCs adicionais e os percursos de pedestres.
  * Os NPCs dos distritos ainda existentes são preservados pelo callback anterior.
@@ -118,26 +120,7 @@ export class NPCManager {
       walker.mx?.update(dt);
       const root = walker.root.position;
       if (Math.hypot(player.x - root.x, player.z - root.z) > 145) return;
-      const target = walker.points[walker.index];
-      const dx = target[0] - root.x;
-      const dz = target[1] - root.z;
-      const length = Math.hypot(dx, dz);
-      if (length < .45) {
-        walker.index = (walker.index + 1) % walker.points.length;
-        return;
-      }
-
-      const step = Math.min(length, walker.speed * dt);
-      const nextX = root.x + dx / length * step;
-      const nextZ = root.z + dz / length * step;
-      if (this.target.__npcCanMove && !this.target.__npcCanMove(nextX, nextZ, .38, 0)) {
-        walker.index = (walker.index + 1) % walker.points.length;
-        return;
-      }
-      root.x = nextX;
-      root.z = nextZ;
-      const desired = Math.atan2(dx, dz) - walker.root.rotation.y;
-      walker.root.rotation.y += Math.atan2(Math.sin(desired), Math.cos(desired)) * Math.min(1, dt * 6);
+      stepWalker(walker, dt, { radius: .38, canMove: this.target.__npcCanMove });
     });
   }
 
