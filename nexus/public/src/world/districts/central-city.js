@@ -1,5 +1,6 @@
 import { beginDistrictScope } from '../district-scope.js';
 import { stepWalker } from '../../systems/npc/walker-nav.js';
+import { loadCharacterRoster, resolveClip } from '../../systems/npc/character-roster.js';
 
 /** Distrito central-city: builder nativo com dependências explícitas e descarte próprio. */
 export function build(context) {
@@ -31,6 +32,30 @@ export function build(context) {
      mk.forEach((m,i)=>{o3.position.set(m[0],.04,m[1]);o3.rotation.set(0,m[2],0);o3.scale.set(m[3],1,m[4]);o3.updateMatrix();im.setMatrixAt(i,o3.matrix);});scene.add(im);
      // ---- Árvore de Dados (central)
      const isl=new THREE.Mesh(new THREE.CylinderGeometry(7.4,7.6,.2,48),new THREE.MeshStandardMaterial({color:0x0a1020,roughness:.4,metalness:.5}));isl.position.y=.1;scene.add(isl);
+
+     // ---- Fonte ao redor da Árvore: água no lugar do antigo musgo da ilha (a árvore e as raízes não mudam).
+     const waterY=.215;
+     const rim=new THREE.Mesh(new THREE.TorusGeometry(7.45,.15,8,96),new THREE.MeshStandardMaterial({color:0x18263a,emissive:CY,emissiveIntensity:.18,metalness:.7,roughness:.3}));rim.rotation.x=H;rim.position.y=.27;scene.add(rim);
+     const waterNormal=(()=>{const S=128,cv=document.createElement('canvas');cv.width=cv.height=S;const g=cv.getContext('2d'),img=g.createImageData(S,S),k=2.2,TAU=Math.PI*2;
+      const hf=(x,y)=>Math.sin(x/S*TAU*3)*Math.sin(y/S*TAU*2)*.5+Math.sin((x+y)/S*TAU*5)*.3+Math.sin((x-2*y)/S*TAU*7)*.2;
+      for(let y=0;y<S;y++)for(let x=0;x<S;x++){const dx=hf(x+1,y)-hf(x-1,y),dy=hf(x,y+1)-hf(x,y-1);let nx=-dx*k,ny=-dy*k,nz=1;const l=Math.hypot(nx,ny,nz);nx/=l;ny/=l;nz/=l;const i=(y*S+x)*4;img.data[i]=(nx*.5+.5)*255;img.data[i+1]=(ny*.5+.5)*255;img.data[i+2]=(nz*.5+.5)*255;img.data[i+3]=255;}
+      g.putImageData(img,0,0);const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(3,3);return t;})();
+     const waterMat=new THREE.MeshStandardMaterial({color:0x07455c,emissive:0x0088b0,emissiveIntensity:.3,metalness:.15,roughness:.06,transparent:true,opacity:.74,normalMap:waterNormal,depthWrite:false});waterMat.normalScale.set(.55,.55);
+     waterMat.polygonOffset=true;waterMat.polygonOffsetFactor=-1;waterMat.polygonOffsetUnits=-4;
+     const water=new THREE.Mesh(new THREE.CircleGeometry(7.3,72),waterMat);water.rotation.x=-H;water.position.y=waterY;water.renderOrder=2;scene.add(water);
+     // luzes submersas
+     for(let i=0;i<12;i++){const a=i/12*Math.PI*2,lamp=new THREE.Mesh(new THREE.CircleGeometry(.2,12),new THREE.MeshBasicMaterial({color:i%2?MG:CY}));lamp.rotation.x=-H;lamp.position.set(Math.cos(a)*5.6,.205,Math.sin(a)*5.6);scene.add(lamp);}
+     // ondulações que partem do tronco
+     const ripples=[0,1,2,3].map(i=>{const m=new THREE.Mesh(new THREE.RingGeometry(.97,1,72),new THREE.MeshBasicMaterial({color:0xbff8ff,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));m.rotation.x=-H;m.position.y=waterY+.012;m.renderOrder=3;scene.add(m);return{m,off:i/4};});
+     // gotas dos jatos em arco (12 bicos ao redor do tronco)
+     const ND=240,dpos=new Float32Array(ND*3),dgeo=new THREE.BufferGeometry(),drops=[];
+     for(let i=0;i<ND;i++)drops.push({a:(i%12)/12*Math.PI*2+rnd(-.05,.05),vr:rnd(1.6,2.6),vy:rnd(3.4,4.6),ph:Math.random()*1.7});
+     dgeo.setAttribute('position',new THREE.BufferAttribute(dpos,3));
+     const dropPts=new THREE.Points(dgeo,new THREE.PointsMaterial({size:.2,map:glowTex,color:0xcff8ff,transparent:true,opacity:.9,depthWrite:false,blending:THREE.AdditiveBlending}));dropPts.frustumCulled=false;scene.add(dropPts);
+     const fountainTick=(T,dt)=>{waterNormal.offset.set((T*.018)%1,(T*.012)%1);waterMat.emissiveIntensity=.3+Math.sin(T*1.7)*.06+pulse*.5;
+      ripples.forEach(r=>{const u=(T*.22+r.off)%1,rad=2.7+u*4.5;r.m.scale.set(rad,rad,1);r.m.material.opacity=Math.sin(u*Math.PI)*.38;});
+      const life=1.7,g=9.8;for(let i=0;i<ND;i++){const d=drops[i],t=(T+d.ph)%life,rr=2.5+d.vr*t,y=waterY+.2+d.vy*t-.5*g*t*t*.55;const vis=y>=waterY;dpos[i*3]=Math.cos(d.a)*rr;dpos[i*3+1]=vis?y:-5;dpos[i*3+2]=Math.sin(d.a)*rr;}
+      dgeo.attributes.position.needsUpdate=true;};
      const tc=document.createElement('canvas');tc.width=128;tc.height=256;const tg2=tc.getContext('2d');tg2.fillStyle='#050a14';tg2.fillRect(0,0,128,256);tg2.font='14px monospace';
      for(let y=0;y<256;y+=16)for(let x=0;x<128;x+=12){tg2.fillStyle=Math.random()<.5?'#00E5FF':'#0a5a6a';tg2.fillText(Math.random()<.5?'0':'1',x+2,y+13);}
      const tt=new THREE.CanvasTexture(tc);tt.wrapS=tt.wrapT=THREE.RepeatWrapping;tt.repeat.set(4,5);tt.encoding=THREE.sRGBEncoding;
@@ -78,7 +103,7 @@ export function build(context) {
       const hl=new THREE.Mesh(new THREE.BoxGeometry(.1,.14,.8),new THREE.MeshBasicMaterial({color:0xffffff}));hl.position.x=1.3;g.add(hl);scene.add(g);return{g,r,dir,w,a:i*2.1};});
       window.__nexusLegacyCars=cars;
       vehicleDisposers.push(vehicleRegistry.registerMany('orbital',cars));
-     liveTick=(T,dt)=>{tt.offset.y=-(T*.12)%1;cMat.size=.5+Math.sin(T*2)*.08+pulse*.4;tl.intensity=1.6+Math.sin(T*1.5)*.3+pulse*3;pulse=Math.max(0,pulse-dt*.5);
+     liveTick=(T,dt)=>{fountainTick(T,dt);tt.offset.y=-(T*.12)%1;cMat.size=.5+Math.sin(T*2)*.08+pulse*.4;tl.intensity=1.6+Math.sin(T*1.5)*.3+pulse*3;pulse=Math.max(0,pulse-dt*.5);
       rings[0].rotation.z=T*.5;rings[1].rotation.z=-T*.4;label.rotation.y=T*.25;
       for(let i=0;i<NS;i++){let y=sp[i*3+1]+sv[i]*dt;if(y>27)y=.3;sp[i*3+1]=y;}sg.attributes.position.needsUpdate=true;
       for(let i=0;i<NV;i++){let y=vp[i*3+1]+dt*(.6+(i%5)*.15);if(y>4.5)y=0;vp[i*3+1]=y;}vg.attributes.position.needsUpdate=true;
@@ -86,7 +111,8 @@ export function build(context) {
       crowns.forEach((c,i)=>c.rotation.y=T*.4+i);flick.forEach(m=>{m.material.opacity=Math.random()<.04?.35:1;});};
      // ---- NPCs
      const talk=window.NEXUS_DATA.centralNpcDialogues;;
-     npcInit=()=>{
+     const rosterReady=loadCharacterRoster();
+     npcInit=()=>{rosterReady.then(roster=>{
       // NEXUS 4.5: os NPCs usam o mesmo robô low-poly animado do protagonista.
       // Isso mantém proporções, rig e linguagem visual consistentes; altura-alvo = 1,80 m.
       const source=context.charG.scene;
@@ -99,14 +125,16 @@ export function build(context) {
       window.__nexusNpcInstances=window.__nexusNpcInstances||[];
       const mkN=(i,anim,x,z,ry)=>{
        const root=new THREE.Group();
-       const model=THREE.SkeletonUtils.clone(source);
-       model.scale.setScalar(npcScale);
-       model.position.y=npcOffset;
+       // Elenco de modelos (public/models/characters): cada persona usa um modelo; sem elenco, o robô padrão.
+       const entry=roster.length?roster[i%roster.length]:null;
+       const model=THREE.SkeletonUtils.clone(entry?entry.scene:source);
+       model.scale.setScalar(entry?entry.scale:npcScale);
+       model.position.y=entry?entry.offset:npcOffset;
        model.traverse(o=>{
         if(o.isMesh&&o.material){
          const tintMaterial=material=>{
           const copy=material.clone();
-          if(copy.color)copy.color.lerp(new THREE.Color(tints[i%tints.length]),.28);
+          if(copy.color&&!entry)copy.color.lerp(new THREE.Color(tints[i%tints.length]),.28);
           return copy;
          };
          o.material=Array.isArray(o.material)
@@ -116,19 +144,19 @@ export function build(context) {
        });
        root.add(model);
        const accessory=new THREE.MeshStandardMaterial({color:tints[i%tints.length],metalness:.72,roughness:.34,emissive:tints[i%tints.length],emissiveIntensity:.16});
-       if(i%3===0){const pack=new THREE.Mesh(new THREE.BoxGeometry(.34,.42,.22),new THREE.MeshStandardMaterial({color:0x172131,roughness:.45,metalness:.8}));pack.position.set(0,1.02,-.34);root.add(pack);}
-       if(i%3===1){const antenna=new THREE.Mesh(new THREE.CylinderGeometry(.025,.035,.22,6),accessory);antenna.position.set(-.18,1.88,0);root.add(antenna);const tip=new THREE.Mesh(new THREE.SphereGeometry(.055,8,6),new THREE.MeshBasicMaterial({color:tints[i%tints.length]}));tip.position.set(-.18,2.01,0);root.add(tip);}
-       if(i%3===2){const badge=new THREE.Mesh(new THREE.BoxGeometry(.2,.16,.045),accessory);badge.position.set(.22,1.12,.28);root.add(badge);}
+       if(!entry&&i%3===0){const pack=new THREE.Mesh(new THREE.BoxGeometry(.34,.42,.22),new THREE.MeshStandardMaterial({color:0x172131,roughness:.45,metalness:.8}));pack.position.set(0,1.02,-.34);root.add(pack);}
+       if(!entry&&i%3===1){const antenna=new THREE.Mesh(new THREE.CylinderGeometry(.025,.035,.22,6),accessory);antenna.position.set(-.18,1.88,0);root.add(antenna);const tip=new THREE.Mesh(new THREE.SphereGeometry(.055,8,6),new THREE.MeshBasicMaterial({color:tints[i%tints.length]}));tip.position.set(-.18,2.01,0);root.add(tip);}
+       if(!entry&&i%3===2){const badge=new THREE.Mesh(new THREE.BoxGeometry(.2,.16,.045),accessory);badge.position.set(.22,1.12,.28);root.add(badge);}
        root.position.set(x,0,z);
        root.rotation.y=ry;
        root.scale.setScalar(1);
        scene.add(root);
        const mixer=new THREE.AnimationMixer(model);
        const aliases={Idle_Neutral:['Idle_Neutral','Idle','idle','Stand','Standing'],Walk:['Walk','Walking','walk','Move'],Run:['Run','Running','run','Sprint'],Wave:['Wave','Greet','Interact'],Interact:['Interact','Use','Wave']};
-       const names=aliases[anim]||[anim],clip=(context.charG.animations||[]).find(a=>names.includes(a.name))||(context.charG.animations||[]).find(a=>names.some(n=>a.name.toLowerCase()===n.toLowerCase()));
+       const clipList=entry?entry.animations:(context.charG.animations||[]),clip=resolveClip(clipList,anim);
        if(clip)mixer.clipAction(clip).play();
        const state={model,mixer,anim};
-       const npc={root,mx:{update(dt){if(!state.externalStatic)mixer.update(dt);}},_nexusState:state,_nexusAnim:anim};window.__nexusNpcInstances.push(npc);return npc;
+       const npc={root,mx:{update(dt){if(!state.externalStatic)mixer.update(dt);}},_nexusState:state,_nexusAnim:anim,_nexusModel:entry?entry.name:'default'};window.__nexusNpcInstances.push(npc);return npc;
       };
       const stands=[[6.2,22,-.85,'Wave'],[-24.2,2.4,-2.29,'Idle_Neutral'],[10,-31.5,0,'Idle_Neutral']].map(([x,z,ry,a],i)=>{addCol(x,z,.7,.7,2);let k=0;
        add(x,z,2.4,'Conversar',()=>{toast(talk[i][k++%2]);beep(380+i*60,.08,'triangle',.1);},0,()=>true,2.6);return mkN(i,a,x,z,ry);});
@@ -146,7 +174,7 @@ export function build(context) {
       const previousNpcTick=context.npcTick;
       npcTick=dt=>{previousNpcTick?.(dt);centralNpcTick(dt);};
       context.npcTick=npcTick;
-      if(window.__npcReady)window.__npcReady(mkN);};
+      if(window.__npcReady)window.__npcReady(mkN);});};
     
   context.liveTick = liveTick;
   context.npcInit = npcInit;

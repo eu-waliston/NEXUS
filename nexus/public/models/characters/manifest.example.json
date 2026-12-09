@@ -1,0 +1,8 @@
+{
+  "animations": "universal-animations.glb",
+  "models": [
+    { "file": "hacker.glb", "name": "Hacker", "height": 1.8 },
+    { "file": "guard.glb", "name": "Guarda", "height": 1.9 },
+    { "file": "vendor.glb", "name": "Vendedora", "height": 1.7 }
+  ]
+}

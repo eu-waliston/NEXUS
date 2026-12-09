@@ -25,3 +25,16 @@
 
 ## Pendente / decisão sua
 - A rua norte da praça central (x=0, z -34…-62) continua sem saída: dois prédios fecham o corredor.
+
+## Fonte na Árvore de Dados
+- `legacy/systems/05-traffic-and-materials.js`: removida a textura de musgo ("matos") aplicada à ilha da árvore.
+- `world/districts/central-city.js`: a ilha virou uma fonte — borda (torus), lâmina d'água com normal map animado,
+  12 luzes submersas, 4 ondulações concêntricas partindo do tronco e 240 gotas em arco (12 bicos). O brilho da água
+  reage à interação com a árvore (`pulse`). A árvore, as raízes e a colisão não foram alteradas.
+
+## Elenco de personagens (base para trocar os modelos)
+- Novo `systems/npc/character-roster.js`: carrega `public/models/characters/manifest.json` e distribui vários GLB entre os NPCs
+  (antes os 103 NPCs eram clones do mesmo robô). Normaliza a altura, aceita animações de um GLB separado e tem fallback para o robô.
+- `resolveClip`: reconhecimento tolerante de animações (Idle_Loop, Walk_Loop, Jog_Fwd_Loop, Mixamo...). Também usado no jogador.
+- `central-city.js` (`mkN`): usa o elenco; modelos do elenco ficam sem tinta/acessórios do robô.
+- Testes: `tests/character-roster.test.mjs` (4). Teste e2e: 103 NPCs distribuídos entre 3 modelos, alturas normalizadas.

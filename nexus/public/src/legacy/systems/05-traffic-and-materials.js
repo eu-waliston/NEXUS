@@ -7,7 +7,8 @@
   if(h===0x06080f){const rx=g.type==='RingGeometry'?p.outerRadius/2:p.width/4,ry=g.type==='RingGeometry'?p.outerRadius/2:p.height/4,n=m.clone();
    n.map=T('asp',rx,ry);n.roughnessMap=T('aspr',rx,ry,false);n.roughness=.5;n.metalness=.3;n.color.setHex(0xa0a8bc);n.userData.wet=true;o.material=n;}
   else if(h===0x151b2b&&g.type==='PlaneGeometry'){const n=m.clone();n.map=T('gra',p.width/3,p.height/3);n.color.setHex(0x8c94a8);n.roughness=.75;o.material=n;}
-  else if(h===0x0a1020&&g.type==='CylinderGeometry'&&p.radiusTop>7){const n=m.clone();n.map=T('moss',4,4);n.color.setHex(0x8a9a8a);n.roughness=.9;n.metalness=0;o.material=n;}});
+  // Ilha da Árvore de Dados: sem textura de musgo. O piso agora é o fundo da fonte (água criada em central-city.js).
+  });
  ground.material.map=T('gra',80,80);ground.material.color.setHex(0x6c7488);ground.material.metalness=.15;ground.material.roughness=.7;
  // ---- carros: modelo melhorado + física simples
  const gB=new THREE.BoxGeometry(3.55,.42,1.55),gN=new THREE.BoxGeometry(1.08,.24,1.48),gR=new THREE.BoxGeometry(.9,.23,1.48),gC=new THREE.BoxGeometry(1.55,.58,1.16),gW=new THREE.CylinderGeometry(.29,.29,.18,14),gHub=new THREE.CylinderGeometry(.12,.12,.19,12),gS=new THREE.BoxGeometry(.32,.07,1.68),gH=new THREE.BoxGeometry(.1,.12,.34),gT=new THREE.BoxGeometry(.08,.12,1.08);

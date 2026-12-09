@@ -23,7 +23,7 @@
   const mx=new THREE.AnimationMixer(m),A={},clips=g.animations||[];
   const findClip=names=>clips.find(a=>names.includes(a.name))||clips.find(a=>names.some(n=>a.name.toLowerCase()===n.toLowerCase()));
   const aliases={Idle_Neutral:['Idle_Neutral','Idle','idle','Stand','Standing'],Walk:['Walk','Walking','walk','Move'],Run:['Run','Running','run','Sprint'],Interact:['Interact','Use','Wave','Greet']};
-  Object.entries(aliases).forEach(([key,names])=>{const clip=findClip(names);if(clip)A[key]=mx.clipAction(clip);});
+  const U=window.NEXUS_CHARACTER_UTILS;Object.entries(aliases).forEach(([key,names])=>{const clip=(U&&U.resolveClip(clips,key))||findClip(names);if(clip)A[key]=mx.clipAction(clip);});
   const st={cur:null,prevE:0,once:0};
   const play=(n,loop=true)=>{const a=A[n]||A.Idle_Neutral;if(!a||st.cur===a)return;a.reset().setLoop(loop?THREE.LoopRepeat:THREE.LoopOnce,Infinity);a.clampWhenFinished=true;a.fadeIn(.2).play();if(st.cur)st.cur.fadeOut(.2);st.cur=a;};
   play('Idle_Neutral');
@@ -41,9 +41,9 @@
     if(!response.ok){console.info('[NEXUS] Modelo personalizado ausente; usando o robô Quaternius incorporado.');useEmbeddedRobot();return;}
     const customLoader=new THREE.GLTFLoader();
     customLoader.load('models/player-character.glb',g=>{
-     const names=(g.animations||[]).map(a=>a.name.toLowerCase());
-     const hasIdle=names.some(n=>['idle_neutral','idle','stand','standing'].includes(n));
-     const hasWalk=names.some(n=>['walk','walking','move'].includes(n));
+     const names=(g.animations||[]).map(a=>a.name.toLowerCase()),U=window.NEXUS_CHARACTER_UTILS;
+     const hasIdle=U?!!U.resolveClip(g.animations,'Idle_Neutral'):names.some(n=>['idle_neutral','idle','stand','standing'].includes(n));
+     const hasWalk=U?!!U.resolveClip(g.animations,'Walk'):names.some(n=>['walk','walking','move'].includes(n));
      if(!hasIdle||!hasWalk){console.warn('[NEXUS] GLB personalizado sem Idle/Walk compatíveis; usando robô padrão.');useEmbeddedRobot();return;}
      mountPlayerCharacter(g);
     },undefined,error=>{console.warn('[NEXUS] Falha no GLB personalizado; usando robô padrão.',error);useEmbeddedRobot();});
